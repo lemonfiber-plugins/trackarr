@@ -12,17 +12,17 @@ FROM base AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY --from=source /src/ ./
-RUN npm ci && npm run build
+RUN npm ci --ignore-scripts && npm run build
 
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nuxtjs
-COPY --from=builder --chown=nuxtjs:nodejs /app/.output ./.output
-COPY --from=builder --chown=nuxtjs:nodejs /app/package.json /app/drizzle.config.ts ./
-COPY --from=builder --chown=nuxtjs:nodejs /app/server/db ./server/db
-COPY --from=builder --chown=nuxtjs:nodejs /app/scripts/seed-categories.ts /app/scripts/db-push.sh /app/scripts/with-migration-lock.mjs /app/scripts/apply-sql-migrations.mjs /app/scripts/entrypoint.sh ./scripts/
-COPY --from=builder --chown=nuxtjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder /app/.output ./.output
+COPY --from=builder /app/package.json /app/drizzle.config.ts ./
+COPY --from=builder /app/server/db ./server/db
+COPY --from=builder /app/scripts/seed-categories.ts /app/scripts/db-push.sh /app/scripts/with-migration-lock.mjs /app/scripts/apply-sql-migrations.mjs /app/scripts/entrypoint.sh ./scripts/
+COPY --from=builder /app/node_modules ./node_modules
 RUN mkdir -p /app/public/uploads && chown -R nuxtjs:nodejs /app/public/uploads \
     && chmod +x ./scripts/db-push.sh ./scripts/entrypoint.sh
 USER nuxtjs
