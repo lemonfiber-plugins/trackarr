@@ -1,189 +1,201 @@
-#:schema https://github.com/lemonfiber/lemonfiber/releases/download/v0.16.0/plugin-manifest.schema.json
-# The template plugin. Copy this repository, replace the service, keep the shape.
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/26970550117077e0d21413630e3f8318c52ef45a/contract/plugin-manifest.schema.json
+# Trackarr, a private tracker of your own: its application, the tracker peers announce to,
+# and the database and cache both keep their state in. The adapter this repository builds
+# speaks lemonfiber's indexer.source contract in front of the application, handing on the
+# Torznab API it serves with the key the operator copied from its Integrations page; this
+# manifest does not run it.
 #
 # Contract: https://github.com/lemonfiber/spec/blob/main/20-architecture/contracts/plugin-manifest.md
-#
-# Everything lemonfiber does on a plugin's behalf comes from this file, and it
-# knows nothing about the plugin that is not declared here (ARCH-R83). Nothing in
-# it is executable, and nothing in it can be (F3-R1, F3-R6).
-#
-# The service described here is real, and that is the point. F10-R7 asks for a
-# template that validates and proves *unmodified*, and a template whose proofs
-# are invented teaches an author to invent proofs. Every recording under
-# fixtures/ came off this image at this digest.
 
 schema_version = 1
 
 [plugin]
-id          = "kavita"
-name        = "Kavita"
-version     = "1.0.0"
-description = "Reads comics, manga and ebooks in a browser, and remembers where everybody got to"
-without_it  = "A folder of CBZ and EPUB files, opened one at a time with nothing keeping your place"
-upstream    = "https://github.com/Kareadita/Kavita"
-license     = "GPL-3.0-only"
-forms       = ["library", "full"]
-
-# The two forms that serve a library rather than acquire one. Neither `books`
-# nor `auto` is named: those acquire, and this acquires nothing.
+id          = "trackarr"
+name        = "Trackarr"
+version     = "0.19.2"
+description = "Runs a private tracker of your own and serves what it holds to your indexer"
+without_it  = "What your household shares stays on whichever public tracker it was found on"
+upstream    = "https://github.com/florianjs/trackarr"
+license     = "MIT"
+forms       = ["search", "hunt", "tv", "movies", "music", "books", "auto", "full"]
 
 [[service]]
-id     = "kavita"
-name   = "Kavita"
-image  = "docker.io/jvmilazz0/kavita"
-# What actually runs (F3-R8, ARCH-R95). `tag` is the readable name for this
-# digest and is never resolved.
-digest = "sha256:b9c671586db2a6a688da3cb4b45f1319cca33b01e6e760c8bf3c19d60101bdf2"
-tag    = "0.8.7"
-port   = 5000
-# A household service: the point of it is the tablet on the sofa. The tier is
-# all this may say — the address is lemonfiber's to assign (ARCH-R88), and so is
-# whether it is reachable by name at all (ARCH-R104).
-bind   = "lan"
-# Measured on a warm machine with the image already pulled: it runs its database
-# migrations before it opens its listener, and answered in 11s.
-health = { kind = "http", path = "/api/health", timeout_s = 90 }
+id          = "trackarr-app"
+name        = "Trackarr"
+image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr-app"
+digest      = "sha256:d6ad176cb926e59b8c2c3f687532b942cbac0fac13eec2d6f3b49f976035cead"
+tag         = "v1.6.2-e04e72ee7194"
+port        = 3000
+bind        = "lan"
+health      = { kind = "http", path = "/api/health", timeout_s = 180 }
 criticality = "enhancing"
+memory_mib  = 400
+reaches     = "pixhost.to, a third-party image host, only while you turn on trackarr:screenshots"
+asks_for    = "Tells every torrent's peers to announce to the announce URL you set: the address of Trackarr's tracker as peers outside this machine reach it, such as http://192.168.1.20:8080/announce on your home network. Until you set one it waits, since an address only this machine answers reaches no peer. With trackarr:screenshots on, the screenshots the upload assistant takes are sent to pixhost.to, a third-party image host, automatically and with no confirmation for each image; with it off that step fails and the torrent is published without screenshots."
+config_path = "/config"
+user_mode   = "uid"
+joins       = ["trackarr-postgres", "trackarr-redis"]
+mount       = [{ from = "uploads", to = "/app/public/uploads" }]
 
-takes_data  = true
-media_types = ["comics", "books"]
+[service.env]
+NODE_ENV                     = "production"
+DATABASE_URL                 = { secret = "db-password", within = "postgres://trackarr:{secret}@trackarr-postgres:5432/trackarr" }
+DB_SSL                       = "false"
+REDIS_URL                    = "redis://trackarr-redis:6379"
+REDIS_PASSWORD               = { secret = "redis-password" }
+NUXT_APP_SECRET              = { secret = "app-secret" }
+IP_HASH_SECRET               = { secret = "ip-hash-secret" }
+TRACKER_INTERNAL_URL         = "http://trackarr-tracker:8090"
+TRACKER_INTERNAL_TOKEN       = { secret = "internal-token" }
+TRACKER_HTTP_URL             = { setting = "trackarr:announce-url", default = "http://localhost:8080/announce", recorded_with = "http://tracker.example/announce" }
+NUXT_PUBLIC_TRACKER_HTTP_URL = { setting = "trackarr:announce-url", default = "http://localhost:8080/announce", recorded_with = "http://tracker.example/announce" }
+UPDATE_CHECK                 = "false"
 
-# This image has no /config. It keeps its database, its covers and its settings
-# under /kavita/config, and a generated container mounting /config would mount a
-# directory the application never reads — installing cleanly, answering its
-# health probe, and losing everything the moment the container was replaced.
-config_path = "/kavita/config"
+[service.egress]
+read_at = "v1.6.2-e04e72ee7194"
+hosts   = []
 
-# What it can do (F4-R1). A core name comes from lemonfiber's published
-# vocabulary and is demonstrated by the [[claim]] below; a name of this plugin's
-# own is namespaced with the plugin's id (F4-R4) and is inert until something
-# asks for it.
-provides = [
-    "media.serve",
-    "kavita:opds",
-]
+[[service.egress.opens]]
+name     = "Screenshot hosting on pixhost.to"
+settings = ["trackarr:screenshots"]
+hosts    = [{ host = "api.pixhost.to", read_from = ["server/utils/pixhost.ts:8"] }]
 
-# ─── The core capability, and the probes that demonstrate it ─────────────────
-#
-# The vocabulary says what must be shown; this says where to ask it. A claim that
-# left a probe unbound, or bound one with an expectation weaker than the probe
-# permits, is refused naming the probe (ARCH-R109).
+[[service]]
+id          = "trackarr-tracker"
+name        = "Trackarr tracker"
+image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr-tracker"
+digest      = "sha256:e22aa6184cb0f2adec5e43f2687ac4953e38608b693f47ada47012cac0643a38"
+tag         = "v1.6.2-e04e72ee7194"
+port        = 8080
+bind        = "lan"
+health      = { kind = "tcp", timeout_s = 120 }
+criticality = "enhancing"
+memory_mib  = 64
+reaches     = ""
+asks_for    = "Nothing outside the stack: a fence holds it to the stack's own networks. It answers the announces of torrent clients, checks each against Trackarr's database and hands its counts to Trackarr's website through the cache."
+config_path = "/data"
+user_mode   = "uid"
+network     = { internal = true }
+joins       = ["trackarr-postgres", "trackarr-redis"]
 
-[[claim]]
-capability = "media.serve"
+[service.env]
+NODE_ENV               = "production"
+DATABASE_URL           = { secret = "db-password", within = "postgres://trackarr:{secret}@trackarr-postgres:5432/trackarr?sslmode=disable" }
+DB_SSL                 = "false"
+REDIS_URL              = "redis://trackarr-redis:6379"
+REDIS_PASSWORD         = { secret = "redis-password" }
+IP_HASH_SECRET         = { secret = "ip-hash-secret" }
+TRACKER_INTERNAL_TOKEN = { secret = "internal-token" }
+TRACKER_TRUST_PROXY    = "false"
 
-[[claim.probe]]
-id      = "guarded"
-request = { method = "GET", path = "/api/library/libraries" }
-expect  = { status = 401 }
-fixture = "fixtures/media-serve-guarded.json"
+[[service]]
+id          = "trackarr-postgres"
+name        = "Trackarr database"
+image       = "docker.io/library/postgres"
+digest      = "sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
+tag         = "16.16-alpine"
+criticality = "enhancing"
+memory_mib  = 128
+reaches     = ""
+asks_for    = "Nothing: it has no route off this machine. It keeps Trackarr's accounts, torrents and settings, and only Trackarr's website and tracker reach it."
+config_path = "/var/lib/postgresql/data"
+user_mode   = "uid"
 
-# `json_array_min = 0` is the assertion "the answer reads as an array", and
-# nothing about how long it is. That is deliberate: this service answers with a
-# list rather than an object, so none of the key-wise constraints can say anything
-# about it — and a probe demanding a *non-empty* list would refuse to install this
-# on the machine of somebody who has not copied their books over yet. What a check
-# may assert about the operator's own data, a probe may not.
-[[claim.probe]]
-id      = "catalogue"
-request = { method = "GET", path = "/api/library/libraries" }
-expect  = { status = 200, json_array_min = 0 }
-fixture = "fixtures/media-serve-catalogue.json"
+[service.env]
+POSTGRES_USER     = "trackarr"
+POSTGRES_DB       = "trackarr"
+POSTGRES_PASSWORD = { secret = "db-password" }
 
-# A list, and one entry, because wiring is a fact about a service rather than
-# about a plugin (ARCH-R127). A template declaring one service names none in its
-# entry; add `service = "..."` to each the day this declares two, because a
-# hostname left to be inferred is an inference about which one the household
-# reaches.
+[[service]]
+id          = "trackarr-redis"
+name        = "Trackarr cache"
+image       = "docker.io/library/redis"
+digest      = "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+tag         = "7.4.12-alpine"
+criticality = "enhancing"
+memory_mib  = 64
+reaches     = ""
+asks_for    = "Nothing: it has no route off this machine. It keeps Trackarr's counts of completed downloads and what its website and tracker hand each other, and only they reach it."
+config_path = "/usr/local/etc/redis"
+config_ro   = true
+user_mode   = "uid"
+mount       = [{ from = "data", to = "/data" }]
+args        = ["redis-server", "/usr/local/etc/redis/redis.conf"]
+
+[[secret]]
+id     = "db-password"
+of     = "trackarr-postgres"
+minted = true
+why    = "The password Trackarr's application and tracker sign in to its database with"
+
+[[secret]]
+id     = "redis-password"
+of     = "trackarr-redis"
+minted = true
+why    = "The password Trackarr's application and tracker sign in to its cache with"
+
+[[secret]]
+id     = "app-secret"
+of     = "trackarr-app"
+minted = true
+why    = "The key Trackarr's application signs its sessions with"
+
+[[secret]]
+id     = "ip-hash-secret"
+of     = "trackarr-app"
+minted = true
+why    = "The key Trackarr's application and tracker hash a peer's address with, so no address is kept as itself"
+
+[[secret]]
+id     = "internal-token"
+of     = "trackarr-tracker"
+minted = true
+why    = "The token Trackarr's application presents to the tracker's private API"
+
 [[wiring]]
-# A label in front of the operator's own domain, never an address — and a word
-# the household would go there for rather than the name of the software.
-hostname        = "reader"
-dashboard_group = "Library"
+service         = "trackarr-app"
+hostname        = "trackarr"
+dashboard_group = "Automation"
+dashboard_icon  = "mdi-magnet"
 
-[requires]
-capabilities = ["service.add", "service.health.http", "doctor.contribute"]
-
-# ─── Proofs ──────────────────────────────────────────────────────────────────
-#
-# What must hold before this is installed. Every one asserts a body: a status is
-# a claim about the network path and not about the service, because Docker
-# publishes a port by putting a proxy in front of it and that proxy accepts a
-# connection before knowing whether anything inside is listening (ARCH-R105).
+[[wiring]]
+service          = "trackarr-tracker"
+dashboard_hidden = true
 
 [[proof]]
-id      = "kavita.serves"
-title   = "Kavita answers on its declared health path"
-fixture = "fixtures/api-health.json"
+id      = "trackarr.up"
+service = "trackarr-app"
+title   = "Trackarr says it, its database and its cache are up on its own health path"
+fixture = "recordings/trackarr-app/health.json"
 why     = """
-The health probe the manifest declares is what lifecycle waits on, so the first
-proof is that the path in the manifest is a path this image serves. It answers
-`Ok` as plain text rather than JSON, so this asserts the content type and the
-first bytes — which is what asserting a body means where the body is not JSON.
+Trackarr answers its health path to anybody, in its own words, only once it
+reaches its database and its cache. The adapter's readiness is this answer.
 """
 request = { method = "GET", path = "/api/health" }
-expect  = { status = 200, content_type = "text/plain", body_starts_with = "Ok" }
+expect  = { status = 200, json = { status = "healthy" } }
 
 [[proof]]
-id      = "kavita.status-is-not-an-answer"
-title   = "An unimplemented path answers 200, so a status proves nothing here"
-fixture = "fixtures/api-unimplemented-path.json"
+id      = "trackarr.guarded"
+service = "trackarr-app"
+title   = "Trackarr answers its Torznab settings to nobody signed out"
+fixture = "recordings/trackarr-app/torznab-settings-guarded.json"
 why     = """
-Asked for a path it does not implement, this service returns 200 and its
-single-page app. That is not a defect — it is how a client-routed application
-serves deep links — but it means the usual shorthand for "is it up" is worthless
-against this image.
-
-Recording it is what makes the shape of every other proof here reviewable rather
-than folklore, and turns a change in this behaviour into a red proof rather than
-a probe that has quietly gone blind.
+Trackarr's Torznab settings say whether its Torznab API answers at all and how
+often. Only an administrator signed in to Trackarr reads them, so a caller
+presenting nothing is refused.
 """
-request = { method = "GET", path = "/api/not-a-real-path" }
-expect  = { status = 200, content_type = "text/HTML", json_is_absent = true, body_starts_with = "﻿<!doctype html>" }
+request = { method = "GET", path = "/api/admin/torznab" }
+expect  = { status = 401 }
 
-# ─── Contributions ───────────────────────────────────────────────────────────
-#
-# A row in a register lemonfiber already runs, never an interpreter of its own
-# (F3-R26). The doctor already runs checks independently, bounds each one, keeps
-# `unverified` distinct from `pass`, and carries a remedy on anything that does
-# not pass. This is another row in that register, attributed to this plugin
-# wherever it appears.
-
-[[contribution]]
-at        = "doctor.check"
-id        = "kavita:settings-guarded"
-title     = "Kavita's server settings are not readable by the household network"
-category  = "network"
-timeout_s = 10
-fixture   = "fixtures/settings-guarded.json"
-why       = """
-This service declares `bind = "lan"` and a hostname, which together put it in
-front of every device on the household network under a name they can remember.
-What makes that safe is Kavita refusing an unauthenticated read of its own
-settings, and nothing else here would notice if it stopped: the health probe
-would still pass and the reader would still work.
-
-The `guarded` probe above asks a version of this question once, at install. This
-asks it every time the doctor runs, which is when it matters — an upgrade, a
-reconfiguration or a reverse proxy in front of it are all ways for a service to
-stop refusing what it used to refuse.
+[[proof]]
+id      = "trackarr.keyed"
+service = "trackarr-app"
+title   = "Trackarr's Torznab API refuses a key no account holds"
+fixture = "recordings/trackarr-app/torznab-unkeyed.json"
+why     = """
+The Torznab API the adapter hands on searches only for a key an account of
+Trackarr holds, which the indexer search is given with it. Trackarr refuses
+any other with Torznab's code for wrong credentials.
 """
-request   = { method = "GET", path = "/api/settings" }
-expect    = { status = 401 }
-
-[[contribution]]
-at     = "doctor.remedy"
-id     = "kavita:close-the-settings"
-for    = "kavita:settings-guarded"
-action = "Stop Kavita and check what is in front of it before starting it again"
-why    = """
-Kavita's settings are readable without signing in, which means anything on the
-household network can read them — and on this network that is every phone,
-television and games console in the house.
-"""
-detail = """
-The usual cause is something in front of the service rather than the service
-itself: a reverse proxy configured to strip the Authorization header, or a
-second route to it that lemonfiber did not write. Kavita itself refuses this
-read on a default install.
-"""
+request = { method = "GET", path = "/api/torznab/api?t=search&q=lemonfiber&apikey=tk_ffffffffffffffffffffffffffffffffffffffff" }
+expect  = { status = 401, body_starts_with = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<error code=\"100\" description=\"Incorrect user credentials\"/>" }
