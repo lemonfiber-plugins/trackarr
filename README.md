@@ -12,7 +12,7 @@ Without it, what your household shares stays on whichever public tracker it was 
 
 - **Trackarr 1.6.2**, its website at `trackarr.<your domain>` through the stack's proxy,
   with a link on the stack's dashboard in the Automation group.
-- **Trackarr's tracker** on port 8080 of this machine, where torrent clients on your home
+- **Trackarr's tracker** on port 6969 of this machine, where torrent clients on your home
   network announce. A fence holds it to the stack's own networks, so it reaches nothing
   outside the stack.
 - **Its own database and cache**, which only Trackarr's website and tracker reach. They
@@ -23,12 +23,12 @@ Without it, what your household shares stays on whichever public tracker it was 
 **The announce URL.** Every torrent made on Trackarr tells its peers where to announce:
 the address of Trackarr's tracker as peers outside this machine reach it, ending in
 `/announce`. On your home network that is the address it reaches this machine at, then
-port 8080, such as `http://192.168.1.20:8080/announce`. An address only this machine
+port 6969, such as `http://192.168.1.20:6969/announce`. An address only this machine
 answers reaches no peer, so Trackarr's website waits until you set one, and
 `lemonfiber doctor` says so:
 
 ```
-lemonfiber settings set trackarr:announce-url=http://192.168.1.20:8080/announce
+lemonfiber settings set trackarr:announce-url=http://192.168.1.20:6969/announce
 ```
 
 Then open Trackarr's website and sign up. The first account Trackarr makes is its

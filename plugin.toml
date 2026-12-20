@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/26970550117077e0d21413630e3f8318c52ef45a/contract/plugin-manifest.schema.json
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/e7a20098d44fc6fba49039ed11681544d9b5fb92/contract/plugin-manifest.schema.json
 # Trackarr, a private tracker of your own: its application, the tracker peers announce to,
 # and the database and cache both keep their state in. The adapter this repository builds
 # speaks lemonfiber's indexer.source contract in front of the application, handing on the
@@ -25,13 +25,14 @@ name        = "Trackarr"
 image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr-app"
 digest      = "sha256:d6ad176cb926e59b8c2c3f687532b942cbac0fac13eec2d6f3b49f976035cead"
 tag         = "v1.6.2-e04e72ee7194"
-port        = 3000
+port        = 3030
+listens     = 3000
 bind        = "lan"
 health      = { kind = "http", path = "/api/health", timeout_s = 180 }
 criticality = "enhancing"
 memory_mib  = 400
 reaches     = "pixhost.to, a third-party image host, only while you turn on trackarr:screenshots"
-asks_for    = "Tells every torrent's peers to announce to the announce URL you set: the address of Trackarr's tracker as peers outside this machine reach it, such as http://192.168.1.20:8080/announce on your home network. Until you set one it waits, since an address only this machine answers reaches no peer. With trackarr:screenshots on, the screenshots the upload assistant takes are sent to pixhost.to, a third-party image host, automatically and with no confirmation for each image; with it off that step fails and the torrent is published without screenshots."
+asks_for    = "Tells every torrent's peers to announce to the announce URL you set: the address of Trackarr's tracker as peers outside this machine reach it, such as http://192.168.1.20:6969/announce on your home network. Until you set one it waits, since an address only this machine answers reaches no peer. With trackarr:screenshots on, the screenshots the upload assistant takes are sent to pixhost.to, a third-party image host, automatically and with no confirmation for each image; with it off that step fails and the torrent is published without screenshots."
 config_path = "/config"
 user_mode   = "uid"
 joins       = ["trackarr-postgres", "trackarr-redis"]
@@ -47,8 +48,8 @@ NUXT_APP_SECRET              = { secret = "app-secret" }
 IP_HASH_SECRET               = { secret = "ip-hash-secret" }
 TRACKER_INTERNAL_URL         = "http://trackarr-tracker:8090"
 TRACKER_INTERNAL_TOKEN       = { secret = "internal-token" }
-TRACKER_HTTP_URL             = { setting = "trackarr:announce-url", default = "http://localhost:8080/announce", recorded_with = "http://tracker.example/announce" }
-NUXT_PUBLIC_TRACKER_HTTP_URL = { setting = "trackarr:announce-url", default = "http://localhost:8080/announce", recorded_with = "http://tracker.example/announce" }
+TRACKER_HTTP_URL             = { setting = "trackarr:announce-url", default = "http://localhost:6969/announce", recorded_with = "http://tracker.example/announce" }
+NUXT_PUBLIC_TRACKER_HTTP_URL = { setting = "trackarr:announce-url", default = "http://localhost:6969/announce", recorded_with = "http://tracker.example/announce" }
 UPDATE_CHECK                 = "false"
 
 [service.egress]
@@ -66,14 +67,14 @@ name        = "Trackarr tracker"
 image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr-tracker"
 digest      = "sha256:e22aa6184cb0f2adec5e43f2687ac4953e38608b693f47ada47012cac0643a38"
 tag         = "v1.6.2-e04e72ee7194"
-port        = 8080
+port        = 6969
+listens     = 8080
 bind        = "lan"
 health      = { kind = "tcp", timeout_s = 120 }
 criticality = "enhancing"
 memory_mib  = 64
 reaches     = ""
 asks_for    = "Nothing outside the stack: a fence holds it to the stack's own networks. It answers the announces of torrent clients, checks each against Trackarr's database and hands its counts to Trackarr's website through the cache."
-config_path = "/data"
 user_mode   = "uid"
 network     = { internal = true }
 joins       = ["trackarr-postgres", "trackarr-redis"]
@@ -87,6 +88,7 @@ REDIS_PASSWORD         = { secret = "redis-password" }
 IP_HASH_SECRET         = { secret = "ip-hash-secret" }
 TRACKER_INTERNAL_TOKEN = { secret = "internal-token" }
 TRACKER_TRUST_PROXY    = "false"
+TRACKER_SNAPSHOT_PATH  = "/config/swarms.bin"
 
 [[service]]
 id          = "trackarr-postgres"
@@ -100,11 +102,13 @@ reaches     = ""
 asks_for    = "Nothing: it has no route off this machine. It keeps Trackarr's accounts, torrents and settings, and only Trackarr's website and tracker reach it."
 config_path = "/var/lib/postgresql/data"
 user_mode   = "uid"
+health      = { kind = "command", run = ["pg_isready", "-h", "127.0.0.1", "-U", "trackarr"], timeout_s = 120 }
 
 [service.env]
 POSTGRES_USER     = "trackarr"
 POSTGRES_DB       = "trackarr"
 POSTGRES_PASSWORD = { secret = "db-password" }
+PGDATA            = "/var/lib/postgresql/data/pgdata"
 
 [[service]]
 id          = "trackarr-redis"
@@ -121,6 +125,7 @@ config_ro   = true
 user_mode   = "uid"
 mount       = [{ from = "data", to = "/data" }]
 args        = ["redis-server", "/usr/local/etc/redis/redis.conf"]
+health      = { kind = "command", run = ["redis-cli", "ping"] }
 
 [[secret]]
 id     = "db-password"
