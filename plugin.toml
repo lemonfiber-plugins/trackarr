@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/e7a20098d44fc6fba49039ed11681544d9b5fb92/contract/plugin-manifest.schema.json
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/e268891aae280c8a1448cd8de82d686f779c4c0e/contract/plugin-manifest.schema.json
 # Trackarr, a private tracker of your own: its application, the tracker peers announce to,
 # and the database and cache both keep their state in. The adapter this repository builds
 # speaks lemonfiber's indexer.source contract in front of the application, handing on the
@@ -179,7 +179,7 @@ why     = """
 Trackarr answers its health path to anybody, in its own words, only once it
 reaches its database and its cache. The adapter's readiness is this answer.
 """
-request = { method = "GET", path = "/api/health" }
+request = { method = "GET", path = "/api/health", varies = { "/timestamp" = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$', "/uptime" = '^[0-9]+(\.[0-9]+)?$', "/totalLatency" = '^[0-9]+$', "/checks/postgres/latency" = '^[0-9]+$', "/checks/redis/latency" = '^[0-9]+$' } }
 expect  = { status = 200, json = { status = "healthy" } }
 
 [[proof]]
