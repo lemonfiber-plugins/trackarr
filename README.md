@@ -62,7 +62,7 @@ settings and each category Trackarr names. `plugin.toml` does not run it.
 | --- | --- |
 | `plugin.toml` | The plugin's manifest |
 | `images/` | The images of Trackarr's website and tracker, built from its source |
-| `config/` | What Trackarr's cache starts with |
+| `config/` | What Trackarr's database and cache start with |
 | `Cargo.toml`, `src/` | The adapter, built on `lemonfiber-adapter-kit` |
 | `Dockerfile` | The adapter's image |
 | `recordings/` | What the pinned Trackarr answered each proof |

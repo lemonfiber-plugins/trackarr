@@ -101,8 +101,10 @@ criticality = "enhancing"
 memory_mib  = 128
 reaches     = ""
 asks_for    = "Nothing: it has no route off this machine. It keeps Trackarr's accounts, torrents and settings, and only Trackarr's website and tracker reach it."
-config_path = "/var/lib/postgresql/data"
+config_path = "/docker-entrypoint-initdb.d"
+config_ro   = true
 user_mode   = "uid"
+mount       = [{ from = "data", to = "/var/lib/postgresql/data" }]
 health      = { kind = "command", run = ["pg_isready", "-h", "127.0.0.1", "-U", "trackarr"], timeout_s = 120 }
 
 [service.env]
