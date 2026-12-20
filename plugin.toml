@@ -51,6 +51,7 @@ TRACKER_INTERNAL_TOKEN       = { secret = "internal-token" }
 TRACKER_HTTP_URL             = { setting = "trackarr:announce-url", default = "http://localhost:6969/announce", recorded_with = "http://tracker.example/announce" }
 NUXT_PUBLIC_TRACKER_HTTP_URL = { setting = "trackarr:announce-url", default = "http://localhost:6969/announce", recorded_with = "http://tracker.example/announce" }
 UPDATE_CHECK                 = "false"
+NPM_CONFIG_UPDATE_NOTIFIER   = "false"
 
 [service.egress]
 read_at = "v1.6.2-e04e72ee7194"
