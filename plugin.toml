@@ -2,8 +2,7 @@
 # Trackarr, a private tracker of your own: its application, the tracker peers announce to,
 # and the database and cache both keep their state in. The adapter this repository builds
 # speaks lemonfiber's indexer.source contract in front of the application, handing on the
-# Torznab API it serves with the key the operator copied from its Integrations page; this
-# manifest does not run it.
+# Torznab API it serves with the key the operator copied from its Integrations page.
 #
 # Contract: https://github.com/lemonfiber/spec/blob/main/20-architecture/contracts/plugin-manifest.md
 
@@ -129,6 +128,28 @@ user_mode   = "uid"
 mount       = [{ from = "data", to = "/data" }]
 args        = ["redis-server", "/usr/local/etc/redis/redis.conf"]
 health      = { kind = "command", run = ["redis-cli", "ping"] }
+
+[[service]]
+id          = "trackarr-adapter"
+name        = "Trackarr adapter"
+image       = "ghcr.io/lemonfiber-plugins/trackarr"
+digest      = "sha256:3cfe44996508113fa10cf354a5a9e6a9b7982940748dcfada449d20c7d08c887"
+tag         = "main-3e6937440115"
+criticality = "enhancing"
+reaches     = ""
+asks_for    = "Nothing beyond this machine. It answers lemonfiber's indexer.source contract in front of Trackarr, beside it: it reads Trackarr's release and the categories its Torznab API names, and hands that API on with the key you copied from Trackarr."
+config_path = "/config"
+listens     = 8080
+speaks      = ["indexer.source@1"]
+provides    = ["indexer.source"]
+fronts      = "trackarr-app"
+upstream    = { key = { secret = "key" } }
+
+[[secret]]
+id            = "key"
+of            = "trackarr-app"
+recorded_with = "tk_0000000000000000000000000000000000000000"
+why           = "The API key the indexer search reaches Trackarr's Torznab API with. Copy it from Integrations in Trackarr's settings, signed in as the account it should search as; the same key can also upload torrents as that account."
 
 [[secret]]
 id     = "db-password"

@@ -1,22 +1,27 @@
-# The application's and the tracker's images, built from Trackarr's source on each commit to
-# main that changes images/ (REPO-R112).
+# The application's and the tracker's images, built from Trackarr's source under images/
+# (REPO-R112): built on both platforms by each pull request that changes them, publishing
+# nothing, and published from each commit on main that changes them, then proposed to
+# plugin.toml with every recording taken again (REPO-R114).
 name: nested-image
 on:
   push:
     branches: [main]
     paths: ["images/**"]
+  pull_request:
+    paths: ["images/**"]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   images:
-    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
       id-token: write
       attestations: write
-    uses: lemonfiber/spec/.github/workflows/nested-image.yml@15d4a80a0e2510dac9693b5672dee1c9342a6688 # v1.0.210
+    uses: lemonfiber/spec/.github/workflows/nested-image.yml@fd796ff0e429cd0e8ee0c811ec4af4896371fc19 # v1.0.214
+    secrets:
+      RELEASE_APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
