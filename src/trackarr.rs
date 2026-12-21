@@ -33,8 +33,10 @@ const HEALTH: &str = "/api/health";
 /// What Trackarr answers there while all three are.
 const UP: &str = "healthy";
 
-/// The page whose runtime settings carry Trackarr's release.
-const PAGE: &str = "/";
+/// The page Trackarr serves a caller presenting nothing, before its first account is made
+/// and after; until then every other page sends that caller here. Its runtime settings
+/// carry Trackarr's release.
+const PAGE: &str = "/auth/register";
 
 /// The runtime setting naming Trackarr's release.
 const RELEASE: &str = "appVersion";

@@ -6,11 +6,11 @@ use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Failure, Sourcing as _};
 
 use super::testing::{trackarr, AT, KEY, SERVING, SERVING_NONE, TURNED_OFF};
-use super::{release_in, Trackarr, KEY as KEY_FIELD, NO_CATEGORY, TORZNAB};
+use super::{release_in, Trackarr, KEY as KEY_FIELD, NO_CATEGORY, PAGE, TORZNAB};
 
 const CAPS: &str = "/api/torznab/api";
 
-const PAGE: &str = r#"<!DOCTYPE html><html><head><title>Trackarr</title></head><body><div id="__nuxt"></div><script>window.__NUXT__={};window.__NUXT__.config={public:{appVersion:"1.6.2",trackerHttpUrl:"http://tracker.home.arpa:8080/announce"},app:{baseURL:"/",buildId:"b",buildAssetsDir:"/_nuxt/",cdnURL:""}}</script></body></html>"#;
+const SERVED: &str = r#"<!DOCTYPE html><html><head><title>Trackarr</title></head><body><div id="__nuxt"></div><script>window.__NUXT__={};window.__NUXT__.config={public:{appVersion:"1.6.2",trackerHttpUrl:"http://tracker.home.arpa:8080/announce"},app:{baseURL:"/",buildId:"b",buildAssetsDir:"/_nuxt/",cdnURL:""}}</script></body></html>"#;
 
 fn detail(failure: Result<impl std::fmt::Debug, Failure>) -> String {
     match failure {
@@ -21,7 +21,7 @@ fn detail(failure: Result<impl std::fmt::Debug, Failure>) -> String {
 
 #[tokio::test]
 async fn it_names_itself_and_the_release_its_page_carries() {
-    let fake = Fake::by_route_in_turn(vec![(Method::Get, "/", vec![Answer::reply(200, PAGE)])]);
+    let fake = Fake::by_route_in_turn(vec![(Method::Get, PAGE, vec![Answer::reply(200, SERVED)])]);
     let said = trackarr(fake.clone()).identity().await;
     assert_eq!(
         said.map(|said| (said.name, said.version)).ok(),
@@ -43,14 +43,14 @@ async fn a_page_naming_no_release_or_not_answered_is_refused() {
         ),
         (Answer::reply(502, ""), "Trackarr answered 502 for its page"),
     ] {
-        let fake = Fake::by_route_in_turn(vec![(Method::Get, "/", vec![answer])]);
+        let fake = Fake::by_route_in_turn(vec![(Method::Get, PAGE, vec![answer])]);
         assert_eq!(detail(trackarr(fake).identity().await), said);
     }
 }
 
 #[test]
 fn the_release_is_read_with_its_name_quoted_or_bare_and_nothing_else_is_taken() {
-    assert_eq!(release_in(PAGE).as_deref(), Some("1.6.2"));
+    assert_eq!(release_in(SERVED).as_deref(), Some("1.6.2"));
     assert_eq!(
         release_in(r#"{"appVersion":"1.7.0-rc.1"}"#).as_deref(),
         Some("1.7.0-rc.1")
