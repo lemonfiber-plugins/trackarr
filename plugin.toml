@@ -181,6 +181,10 @@ of     = "trackarr-tracker"
 minted = true
 why    = "The token Trackarr's application presents to the tracker's private API"
 
+[[ask]]
+service    = "trackarr-app"
+capability = "proxy.front"
+
 [[wiring]]
 service         = "trackarr-app"
 hostname        = "trackarr"
