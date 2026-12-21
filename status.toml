@@ -9,5 +9,5 @@
 # front of Trackarr (F14-R31).
 
 requirement = [
-  { id = "ARCH-R910", state = "partial", evidence = ["src/adapter.rs", "src/trackarr.rs", "src/trackarr/caps.rs", "src/adapter/tests.rs::it_speaks_the_source_contract_and_names_the_release_its_recordings_were_taken_from", "src/trackarr/tests.rs::it_names_itself_and_the_release_its_page_carries", "src/trackarr/tests.rs::its_torznab_api_is_handed_on_with_the_operators_key_and_each_category", "src/trackarr/tests.rs::capabilities_naming_no_category_hand_on_nothing_and_say_why", "src/trackarr/tests.rs::no_key_held_is_refused_before_trackarr_is_asked"] },
+  { id = "ARCH-R910", state = "partial", evidence = ["src/adapter.rs", "src/trackarr.rs", "src/trackarr/caps.rs", "src/adapter/tests.rs::it_speaks_the_source_contract_and_names_the_release_its_recordings_were_taken_from", "src/trackarr/tests.rs::it_names_itself_and_the_release_its_page_carries", "src/trackarr/tests.rs::its_torznab_api_is_handed_on_with_the_operators_key_and_each_category", "src/trackarr/tests.rs::capabilities_naming_no_category_hand_on_nothing_and_say_why", "src/trackarr/tests.rs::no_key_held_is_refused_before_trackarr_is_asked", "tests/conformance.rs::every_case_of_every_contract_spoken_is_recorded_and_read_as_the_core_reads_it", "conformance/indexer.source@1/identity-answers.json", "conformance/indexer.source@1/torznab-answers.json"] },
 ]

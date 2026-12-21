@@ -3,8 +3,9 @@
 **Runs a private tracker of your own and serves what it holds to your indexer.** This
 plugin adds [Trackarr](https://github.com/florianjs/trackarr) to your stack: a website
 where your household uploads and finds torrents, and the tracker their torrent clients
-announce to. The bundle neither ships nor offers it: you install it from this
-repository.
+announce to. lemonfiber hands the Torznab API Trackarr serves on to your indexer search,
+so what is uploaded there is searched with everything else. The bundle neither ships nor
+offers it: you install it from this repository.
 
 Without it, what your household shares stays on whichever public tracker it was found on.
 
@@ -17,22 +18,35 @@ Without it, what your household shares stays on whichever public tracker it was 
   outside the stack.
 - **Its own database and cache**, which only Trackarr's website and tracker reach. They
   have no route off this machine.
+- **Trackarr as a source for your indexer search**, once you give lemonfiber its key.
 
 ## What you set up
 
-**The announce URL.** Every torrent made on Trackarr tells its peers where to announce:
-the address of Trackarr's tracker as peers outside this machine reach it, ending in
-`/announce`. On your home network that is the address it reaches this machine at, then
-port 6969, such as `http://192.168.1.20:6969/announce`. An address only this machine
-answers reaches no peer, so Trackarr's website waits until you set one, and
-`lemonfiber doctor` says so:
+Trackarr waits for two things only you can give it. `lemonfiber doctor` names each one
+until it is given.
 
-```
-lemonfiber settings set trackarr:announce-url=http://192.168.1.20:6969/announce
-```
+1. **The announce URL.** Every torrent made on Trackarr tells its peers where to
+   announce: the address of Trackarr's tracker as peers outside this machine reach it,
+   ending in `/announce`. On your home network that is the address it reaches this
+   machine at, then port 6969, such as `http://192.168.1.20:6969/announce`. An address
+   only this machine answers reaches no peer, so Trackarr's website waits until you set
+   one:
 
-Then open Trackarr's website and sign up. The first account Trackarr makes is its
-administrator, so sign up before anybody else on your network does.
+   ```
+   lemonfiber settings set trackarr:announce-url=http://192.168.1.20:6969/announce
+   ```
+
+2. **The key.** Open Trackarr's website and sign up. The first account Trackarr makes is
+   its administrator, so sign up before anybody else on your network does. Copy the API
+   key from Integrations in Trackarr's settings and give it to lemonfiber, which reads it
+   from standard input without showing it:
+
+   ```
+   lemonfiber settings secret trackarr:key
+   ```
+
+   The key searches as that account, and can also upload torrents as it. Until it is
+   given, the adapter waits and Trackarr is a source for nobody.
 
 ## Where it reaches
 
@@ -54,7 +68,7 @@ from Trackarr's source (`images/`), and the adapter that speaks lemonfiber's
 kit, into the image `ghcr.io/lemonfiber-plugins/trackarr`, published from every commit
 on `main` and from each tag the release train cuts. The adapter hands on the Torznab API
 Trackarr serves, with the API key an account copied from Integrations in Trackarr's
-settings and each category Trackarr names. `plugin.toml` does not run it.
+settings and each category Trackarr names.
 
 ## What is here
 
@@ -66,6 +80,7 @@ settings and each category Trackarr names. `plugin.toml` does not run it.
 | `Cargo.toml`, `src/` | The adapter, built on `lemonfiber-adapter-kit` |
 | `Dockerfile` | The adapter's image |
 | `recordings/` | What the pinned Trackarr answered each proof |
+| `conformance/` | What the adapter answered each case of `indexer.source@1`, in front of the pinned Trackarr |
 | `targets.toml` | The lemonfiber its checks run against, and the core the adapter is built on |
 | `proofs.json` | What those checks said, committed |
 | `status.toml` | The requirements this repository holds |
