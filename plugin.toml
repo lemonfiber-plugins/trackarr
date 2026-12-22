@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/e268891aae280c8a1448cd8de82d686f779c4c0e/contract/plugin-manifest.schema.json
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/171ecd904251343596020dd93d86ec1e3c4c7de2/contract/plugin-manifest.schema.json
 # Trackarr, a private tracker of your own: its application, the tracker peers announce to,
 # and the database and cache both keep their state in. The adapter this repository builds
 # speaks lemonfiber's indexer.source contract in front of the application, handing on the
