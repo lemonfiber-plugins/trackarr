@@ -34,8 +34,12 @@ on `main` and from the train's tag.
 - **The tracker is held inside the stack** (`network = { internal = true }`): its fence
   passes nothing it sends but to the stack's own networks.
 - **A secret lands in a URL through `within`**, never through an image patched to read
-  it apart, and the cache's password through its starting `redis.conf`, never on a
+  it apart, and the cache's password through its starting `valkey.conf`, never on a
   command line.
+- **Every image is under an OSI-approved licence** (`F2-R5`). The cache is Valkey, under
+  BSD-3-Clause; Redis 7.4 is under RSALv2 and SSPLv1 alone, and neither is.
+  Nothing automatic reads an image's licence: whoever moves an image reads it from the
+  image's own source.
 - **Every service declares `reaches` and `asks_for`** (`ARCH-R270`).
 - **No Python here.** The reader is spec's `first-party-plugin` workflow's.
 - **No `unwrap`, `expect`, `panic` or indexing** outside tests. The lints in
