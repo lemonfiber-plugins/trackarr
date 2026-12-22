@@ -18,7 +18,7 @@ use lemonfiber_ports::service::{Failure, Identity, Sourcing, TorznabApi};
 use serde::Deserialize;
 
 /// What a failure names Trackarr as.
-pub const SERVICE: &str = "trackarr-app";
+pub const SERVICE: &str = "trackarr";
 
 /// The name Trackarr gives itself.
 pub const NAME: &str = "Trackarr";
