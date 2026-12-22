@@ -51,7 +51,7 @@ updates:
         patterns: ["*"]
         exclude-patterns: ["lemonfiber/spec*"]
   - package-ecosystem: docker
-    directories: ["/", "/images/trackarr-app", "/images/trackarr-tracker"]
+    directories: ["/", "/images/trackarr", "/images/trackarr-tracker"]
     schedule:
       interval: weekly
     labels: ["dependencies"]
