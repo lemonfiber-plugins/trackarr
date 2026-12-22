@@ -8,7 +8,7 @@ use lemonfiber_ports::http::Http;
 use super::Trackarr;
 
 /// Where Trackarr answers in the tests.
-pub const AT: &str = "http://trackarr-app:3000";
+pub const AT: &str = "http://trackarr:3000";
 
 /// The key the tests hold, in the form Trackarr makes one.
 pub const KEY: &str = "tk_00112233445566778899aabbccddeeff00112233";

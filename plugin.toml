@@ -19,11 +19,11 @@ license     = "MIT"
 forms       = ["search", "hunt", "tv", "movies", "music", "books", "auto", "full"]
 
 [[service]]
-id          = "trackarr-app"
+id          = "trackarr"
 name        = "Trackarr"
-image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr-app"
-digest      = "sha256:d6ad176cb926e59b8c2c3f687532b942cbac0fac13eec2d6f3b49f976035cead"
-tag         = "v1.6.2-e04e72ee7194"
+image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr"
+digest      = "sha256:4ba3a9b0bce2bbe8ed4ea579ae8370fd2e0dbcd3f9070f7c53552fc599cba8f1"
+tag         = "v1.6.2-bebc0bcd3e24"
 port        = 3030
 listens     = 3000
 bind        = "lan"
@@ -34,6 +34,7 @@ reaches     = "pixhost.to, a third-party image host, only while you turn on trac
 asks_for    = "Tells every torrent's peers to announce to the announce URL you set: the address of Trackarr's tracker as peers outside this machine reach it, such as http://192.168.1.20:6969/announce on your home network. Until you set one it waits, since an address only this machine answers reaches no peer. With trackarr:screenshots on, the screenshots the upload assistant takes are sent to pixhost.to, a third-party image host, automatically and with no confirmation for each image; with it off that step fails and the torrent is published without screenshots."
 config_path = "/config"
 user_mode   = "uid"
+replaces    = "trackarr"
 joins       = ["trackarr-postgres", "trackarr-valkey"]
 mount       = [{ from = "uploads", to = "/app/public/uploads" }]
 
@@ -142,12 +143,12 @@ config_path = "/config"
 listens     = 8080
 speaks      = ["indexer.source@1"]
 provides    = ["indexer.source"]
-fronts      = "trackarr-app"
+fronts      = "trackarr"
 upstream    = { key = { secret = "key" } }
 
 [[secret]]
 id            = "key"
-of            = "trackarr-app"
+of            = "trackarr"
 recorded_with = "tk_0000000000000000000000000000000000000000"
 why           = "The API key the indexer search reaches Trackarr's Torznab API with. Copy it from Integrations in Trackarr's settings, signed in as the account it should search as; the same key can also upload torrents as that account."
 
@@ -165,13 +166,13 @@ why    = "The password Trackarr's application and tracker sign in to its cache w
 
 [[secret]]
 id     = "app-secret"
-of     = "trackarr-app"
+of     = "trackarr"
 minted = true
 why    = "The key Trackarr's application signs its sessions with"
 
 [[secret]]
 id     = "ip-hash-secret"
-of     = "trackarr-app"
+of     = "trackarr"
 minted = true
 why    = "The key Trackarr's application and tracker hash a peer's address with, so no address is kept as itself"
 
@@ -182,11 +183,11 @@ minted = true
 why    = "The token Trackarr's application presents to the tracker's private API"
 
 [[ask]]
-service    = "trackarr-app"
+service    = "trackarr"
 capability = "proxy.front"
 
 [[wiring]]
-service         = "trackarr-app"
+service         = "trackarr"
 hostname        = "trackarr"
 dashboard_group = "Automation"
 dashboard_icon  = "mdi-magnet"
@@ -197,9 +198,9 @@ dashboard_hidden = true
 
 [[proof]]
 id      = "trackarr.up"
-service = "trackarr-app"
+service = "trackarr"
 title   = "Trackarr says it, its database and its cache are up on its own health path"
-fixture = "recordings/trackarr-app/health.json"
+fixture = "recordings/trackarr/health.json"
 why     = """
 Trackarr answers its health path to anybody, in its own words, only once it
 reaches its database and its cache. The adapter's readiness is this answer.
@@ -209,9 +210,9 @@ expect  = { status = 200, json = { status = "healthy" } }
 
 [[proof]]
 id      = "trackarr.guarded"
-service = "trackarr-app"
+service = "trackarr"
 title   = "Trackarr answers its Torznab settings to nobody signed out"
-fixture = "recordings/trackarr-app/torznab-settings-guarded.json"
+fixture = "recordings/trackarr/torznab-settings-guarded.json"
 why     = """
 Trackarr's Torznab settings say whether its Torznab API answers at all and how
 often. Only an administrator signed in to Trackarr reads them, so a caller
@@ -222,9 +223,9 @@ expect  = { status = 401 }
 
 [[proof]]
 id      = "trackarr.keyed"
-service = "trackarr-app"
+service = "trackarr"
 title   = "Trackarr's Torznab API refuses a key no account holds"
-fixture = "recordings/trackarr-app/torznab-unkeyed.json"
+fixture = "recordings/trackarr/torznab-unkeyed.json"
 why     = """
 The Torznab API the adapter hands on searches only for a key an account of
 Trackarr holds, which the indexer search is given with it. Trackarr refuses

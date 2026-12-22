@@ -9,7 +9,7 @@ use lemonfiber_contract::capabilities::indexer;
 use crate::trackarr::Trackarr;
 
 /// Where Trackarr's application answers, by its service id and the port it listens on.
-pub const ADDRESS: &str = "http://trackarr-app:3000";
+pub const ADDRESS: &str = "http://trackarr:3000";
 
 /// The upstream this adapter fronts, as its project names itself.
 pub const UPSTREAM: &str = "Trackarr";
