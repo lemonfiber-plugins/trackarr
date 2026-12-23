@@ -55,9 +55,11 @@ The administrator's key reaches the stack's own network alone. It searches as th
 administrator and can also upload torrents as it, which skip Trackarr's moderation.
 
 Trackarr pauses sign-ins to a name for 15 minutes after 20 failed ones from anywhere.
-The adapter keeps the mark Trackarr sets on a browser that signed in, so its own sign-in
-is not paused; a browser of yours that has not signed in as `lemonfiber` before can be,
-while somebody keeps guessing.
+The adapter keeps the mark Trackarr sets on a browser that signed in, in its own
+configuration directory, readable by its own user alone, so its own sign-in is not paused;
+a browser of yours that has not signed in as `lemonfiber` before can be, while somebody
+keeps guessing. Where the adapter cannot keep the mark, its log says so and why, and its
+sign-ins go on without it.
 
 ### A Trackarr somebody else registered first
 

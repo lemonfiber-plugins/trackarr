@@ -87,3 +87,11 @@ fn leading_zero_bits_are_counted_across_bytes() {
     assert_eq!(leading_zero_bits(&[0x80]), 0);
     assert_eq!(leading_zero_bits(&[0, 0]), 16);
 }
+
+#[test]
+fn credentials_written_out_for_a_test_show_the_salt_and_never_the_verifier() {
+    let made = credentials("correct horse battery staple");
+    let shown = format!("{made:?}");
+    assert!(shown.contains(made.salt.as_str()));
+    assert!(!shown.contains(made.verifier.as_str()));
+}

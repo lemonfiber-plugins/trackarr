@@ -40,6 +40,10 @@ const CHALLENGE_SPENT: &str = "Invalid or expired challenge";
 const UNWORKED: &str =
     "the salt and the verifier of the administrator's password could not be worked out";
 
+/// What the adapter's log says where Trackarr's mark of a signed-in browser could not be
+/// kept.
+pub const UNKEPT: &str = "Trackarr's mark of a browser signed in as its administrator could not be kept in the adapter's configuration, so failed sign-ins others send under that name can pause the adapter's own";
+
 /// Why no key is handed on while Trackarr's administrator is not lemonfiber's.
 pub const NOT_OURS: &str =
     "Trackarr's administrator is not the one lemonfiber registered, so no key of it is handed on";
@@ -49,7 +53,7 @@ pub const SECOND_FACTOR: &str =
     "Trackarr's administrator signs in with a second factor now, which the adapter does not hold, so its key cannot be read";
 
 /// What a sign-in as the administrator lemonfiber minted came to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) enum SignedIn {
     /// Signed in: the cookies the session is carried in, and whether the account is
     /// Trackarr's administrator.
@@ -64,6 +68,19 @@ pub(super) enum SignedIn {
     /// The account under the name was not registered with the password, so no sign-in was
     /// sent, or Trackarr refused the name and the password.
     Refused,
+}
+
+impl std::fmt::Debug for SignedIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Session { administrator, .. } => f
+                .debug_struct("Session")
+                .field("administrator", administrator)
+                .finish_non_exhaustive(),
+            Self::SecondFactor => f.write_str("SecondFactor"),
+            Self::Refused => f.write_str("Refused"),
+        }
+    }
 }
 
 /// What Trackarr answers for a salt and a challenge.
@@ -160,7 +177,9 @@ impl Trackarr {
         let cookies = self.cookies(&answer)?;
         let marked = set(&cookies, COOKIE).filter(|mark| recalled.as_deref() != Some(*mark));
         if let Some(mark) = marked {
-            self.known.remember(mark).await;
+            if let Err(why) = self.known.remember(mark).await {
+                self.told.tell(&format!("{UNKEPT}: {why}"));
+            }
         }
         Ok(SignedIn::Session {
             cookies,

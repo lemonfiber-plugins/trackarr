@@ -218,6 +218,7 @@ async fn no_password_or_panic_password_held_is_refused_before_anything_is_regist
             password,
             panic,
             Known::in_directory(&nowhere),
+            crate::trackarr::testing::Heard::new(),
         );
         assert!(detail(adapter.claim().await).contains("upstream.json"));
         assert_eq!(fake.requests().len(), 1);

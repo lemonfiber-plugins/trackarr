@@ -17,6 +17,9 @@ pub const FILE: &str = "trackarr-device";
 /// The mode it is written with: the owner's alone.
 pub const MODE: u32 = 0o600;
 
+/// Why a mark is not kept that is not spelled as Trackarr spells one.
+pub const UNSPELLED: &str = "Trackarr set a mark not spelled as it spells one";
+
 /// The longest mark kept.
 const LONGEST: usize = 128;
 
@@ -43,17 +46,20 @@ impl Known {
         String::from_utf8(kept).ok().filter(|mark| marked(mark))
     }
 
-    /// Keep `mark` where it is spelled as Trackarr spells one; whether it was kept.
-    pub async fn remember(&self, mark: &str) -> bool {
-        let named = SharedName::new(FILE).ok().filter(|_| marked(mark));
-        if let Some(name) = named {
-            return self
-                .directory
-                .write(&name, mark.as_bytes().to_vec(), MODE)
-                .await
-                .is_ok();
+    /// Keep `mark` where it is spelled as Trackarr spells one.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not kept, naming the file and never the mark.
+    pub async fn remember(&self, mark: &str) -> Result<(), String> {
+        let name = SharedName::new(FILE).or(Err(format!("{FILE} is not a file name")))?;
+        if !marked(mark) {
+            return Err(UNSPELLED.to_owned());
         }
-        false
+        self.directory
+            .write(&name, mark.as_bytes().to_vec(), MODE)
+            .await
+            .map_err(|why| why.to_string())
     }
 }
 

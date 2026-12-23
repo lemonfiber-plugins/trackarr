@@ -74,10 +74,13 @@ async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_categ
         .first()
         .and_then(|account| account.key.clone());
     assert!(key.as_deref().is_some_and(keyed));
+    let handed = api.ok();
+    assert!(handed
+        .as_ref()
+        .is_some_and(|api| key.as_deref() == Some(api.api_key.as_str())));
     assert_eq!(
-        api.map(|api| (api.url, Some(api.api_key), api.categories))
-            .ok(),
-        Some((format!("{AT}{TORZNAB}"), key, vec![2000, 5000]))
+        handed.map(|api| (api.url, api.categories)),
+        Some((format!("{AT}{TORZNAB}"), vec![2000, 5000]))
     );
     assert_eq!(standing.paths(), [CHALLENGE, LOGIN, API_KEY, CAPS]);
     assert!(standing
@@ -121,6 +124,7 @@ async fn no_password_held_is_refused_before_trackarr_is_asked() {
         Arc::new(Upstream::in_directory(&nowhere, PASSWORD_FIELD)),
         Arc::new(Upstream::in_directory(&nowhere, PANIC_FIELD)),
         Known::in_directory(&nowhere),
+        crate::trackarr::testing::Heard::new(),
     );
     assert!(detail(unheld.torznab().await).contains("upstream.json"));
     assert!(fake.requests().is_empty());

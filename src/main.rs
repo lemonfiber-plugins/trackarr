@@ -11,6 +11,7 @@ use lemonfiber_adapter_kit::web::Web;
 use lemonfiber_contract::adapter::about_path;
 use trackarr_adapter::adapter;
 use trackarr_adapter::trackarr::known::Known;
+use trackarr_adapter::trackarr::telling::Stderr;
 use trackarr_adapter::trackarr::{Trackarr, PANIC, PASSWORD};
 
 #[tokio::main]
@@ -42,6 +43,7 @@ async fn serve(settings: &Settings) -> Result<(), String> {
         Arc::new(Upstream::in_directory(&settings.configuration, PASSWORD)),
         Arc::new(Upstream::in_directory(&settings.configuration, PANIC)),
         Known::in_directory(&settings.configuration),
+        Arc::new(Stderr),
     ));
     let listener = tokio::net::TcpListener::bind(&settings.listen)
         .await

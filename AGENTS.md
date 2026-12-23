@@ -31,6 +31,11 @@ on `main` and from the train's tag.
   pages at the pinned release (`app/utils/crypto.ts`, `shared/utils/pow.ts`), proved by
   known answers; the salt's derivation is the adapter's and must never change, or every
   claimed Trackarr reads as somebody else's.
+- **No secret is told or answered.** The passwords, the verifier, Trackarr's mark, its
+  session and the key never reach a line the adapter tells, a refusal it answers or a
+  test's failure message; `src/trackarr/secrecy.rs` counts what leaks without printing
+  it. The mark is kept owner-only (`0600`) through the kit's `Shared`, and a mark that
+  cannot be kept is told to the adapter's log, naming why and never the mark.
 - **The test Trackarr refuses what Trackarr refuses.** `src/trackarr/testing/standing.rs`
   stands in for Trackarr's sign-up, sign-in, status and key as its source answers them;
   move it with the source when the pin moves.

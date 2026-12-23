@@ -9,7 +9,10 @@ pub mod deriving;
 pub mod known;
 pub mod owning;
 pub mod signing;
+pub mod telling;
 
+#[cfg(test)]
+mod secrecy;
 #[cfg(test)]
 pub(crate) mod testing;
 
@@ -24,6 +27,7 @@ use lemonfiber_ports::service::{Failure, Identity, Sourcing, TorznabApi};
 use serde::Deserialize;
 
 use self::known::Known;
+use self::telling::Telling;
 
 /// What a failure names Trackarr as.
 pub const SERVICE: &str = "trackarr";
@@ -87,11 +91,13 @@ pub struct Trackarr {
     password: Arc<dyn Holding>,
     panic: Arc<dyn Holding>,
     known: Known,
+    told: Arc<dyn Telling>,
 }
 
 impl Trackarr {
     /// Trackarr at `at`, asked through `http`, claimed with the password `password` holds
-    /// and the panic password `panic` holds, signed in to presenting the mark `known` keeps.
+    /// and the panic password `panic` holds, signed in to presenting the mark `known` keeps,
+    /// telling `told` what fails beside an answer.
     #[must_use]
     pub fn new(
         http: Arc<dyn Http>,
@@ -99,12 +105,14 @@ impl Trackarr {
         password: Arc<dyn Holding>,
         panic: Arc<dyn Holding>,
         known: Known,
+        told: Arc<dyn Telling>,
     ) -> Self {
         Self {
             endpoint: Endpoint::new(http, at, SERVICE),
             password,
             panic,
             known,
+            told,
         }
     }
 

@@ -7,7 +7,7 @@ use super::{SignedIn, API_KEY, CHALLENGE, CHALLENGE_SPENT, LOGIN, NOT_OURS, SECO
 use crate::trackarr::deriving::credentials;
 use crate::trackarr::known::{Known, COOKIE};
 use crate::trackarr::testing::standing::{mark_of, Standing, SESSION};
-use crate::trackarr::testing::{keeping, trackarr, Directory, PASSWORD};
+use crate::trackarr::testing::{keeping, trackarr, Directory, Heard, PASSWORD};
 use crate::trackarr::ADMINISTRATOR;
 
 /// Trackarr's salt and challenge for the administrator lemonfiber registered.
@@ -125,16 +125,18 @@ async fn a_sign_in_trackarr_refuses_once_the_salt_is_lemonfibers_is_refused() {
 async fn the_mark_trackarr_sets_is_kept_and_presented_so_a_paused_name_still_signs_in() {
     let directory = Directory::new();
     let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
-    let adapter = keeping(standing.clone(), directory.path());
+    let heard = Heard::new();
+    let adapter = keeping(standing.clone(), directory.path(), heard.clone());
     assert!(matches!(
         adapter.signed_in().await,
         Ok(SignedIn::Session { .. })
     ));
     let mark = mark_of(ADMINISTRATOR);
-    assert_eq!(
-        Known::in_directory(directory.path()).recalled().await,
-        Some(mark.clone())
-    );
+    assert!(Known::in_directory(directory.path())
+        .recalled()
+        .await
+        .is_some_and(|kept| kept == mark));
+    assert!(heard.lines().is_empty());
     standing.pausing_sign_ins();
     assert!(matches!(
         adapter.signed_in().await,
@@ -242,7 +244,7 @@ async fn the_administrators_key_is_read_under_its_session_and_made_once() {
     let first = trackarr(standing.clone()).administrators_key().await.ok();
     let again = trackarr(standing.clone()).administrators_key().await.ok();
     assert!(first.is_some());
-    assert_eq!(first, again);
+    assert!(first.is_some_and(|key| again.is_some_and(|other| other == key)));
     assert_eq!(
         standing.paths(),
         [CHALLENGE, LOGIN, API_KEY, CHALLENGE, LOGIN, API_KEY]

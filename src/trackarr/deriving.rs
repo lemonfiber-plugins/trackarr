@@ -40,13 +40,21 @@ const SALTED_UNDER: &[u8] = b"lemonfiber:trackarr:salt";
 
 /// The salt and the verifier an account is registered with and signed in to, each written
 /// in base64.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Credentials {
     /// The salt: [`SALT_BYTES`] bytes PBKDF2-HMAC-SHA256 derives from the password under
     /// [`SALTED_UNDER`] in [`ROUNDS`] rounds.
     pub salt: String,
     /// The verifier the password amounts to under that salt.
     pub verifier: String,
+}
+
+impl std::fmt::Debug for Credentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Credentials")
+            .field("salt", &self.salt)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The salt and the verifier `password` is registered with and signed in to.
