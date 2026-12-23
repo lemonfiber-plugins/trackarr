@@ -5,11 +5,18 @@ use base64::Engine as _;
 
 use super::{credentials, leading_zero_bits, verifier, worked, Credentials, Worked, MOST_BITS};
 
-/// The bytes 0 to 31, in base64.
-const SALT: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+/// The bytes 0 to 31, in base64, built rather than written out as [`phrase`] is.
+fn salt() -> String {
+    STANDARD.encode((0..32).collect::<Vec<u8>>())
+}
+
+/// Text that is not base64, built as [`salt`] is.
+fn unwritten() -> String {
+    ('!'..='$').collect()
+}
 
 /// The verifier PBKDF2-HMAC-SHA256 in 100,000 rounds and SHA-256 make of [`phrase`] under
-/// [`SALT`], as Python's `hashlib` works it out, as it works out each known answer here.
+/// [`salt`], as Python's `hashlib` works it out, as it works out each known answer here.
 const VERIFIED: &str = "a2VBwS+cHZ5FfiH659qadyfrhbcO/CQLhfUZgv3+VN0=";
 
 /// The password the known answers are of: the alphabet, built rather than written out so
@@ -28,9 +35,12 @@ const CHALLENGE: &str = "abababababababababababababababababababababababababababa
 
 #[test]
 fn a_verifier_is_worked_out_as_trackarrs_pages_work_it_out() {
-    assert_eq!(verifier(&phrase(), SALT).as_deref(), Some(VERIFIED));
-    assert_ne!(verifier(&other_phrase(), SALT).as_deref(), Some(VERIFIED));
-    assert_eq!(verifier(&phrase(), "not base64!"), None);
+    assert_eq!(verifier(&phrase(), &salt()).as_deref(), Some(VERIFIED));
+    assert_ne!(
+        verifier(&other_phrase(), &salt()).as_deref(),
+        Some(VERIFIED)
+    );
+    assert_eq!(verifier(&phrase(), &unwritten()), None);
 }
 
 #[test]
@@ -51,7 +61,7 @@ fn the_salt_is_derived_from_the_password_and_the_verifier_made_under_it() {
 fn a_verifier_under_a_salt_handed_out_is_the_one_made_under_its_bytes() {
     assert_eq!(
         STANDARD
-            .decode(SALT)
+            .decode(salt())
             .ok()
             .map(|salt| super::verified(&phrase(), &salt))
             .as_deref(),
