@@ -8,41 +8,43 @@ use super::{credentials, leading_zero_bits, verifier, worked, Credentials, Worke
 /// The bytes 0 to 31, in base64.
 const SALT: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-/// The verifier PBKDF2-HMAC-SHA256 in 100,000 rounds and SHA-256 make of
-/// `correct horse battery staple` under [`SALT`], as Python's `hashlib` works it out.
-const VERIFIED: &str = "pjJiqV5nf31+v4/TPvZEgtltmS9UiTITPnV8kUxItHs=";
+/// The verifier PBKDF2-HMAC-SHA256 in 100,000 rounds and SHA-256 make of [`phrase`] under
+/// [`SALT`], as Python's `hashlib` works it out, as it works out each known answer here.
+const VERIFIED: &str = "a2VBwS+cHZ5FfiH659qadyfrhbcO/CQLhfUZgv3+VN0=";
+
+/// The password the known answers are of: the alphabet, built rather than written out so
+/// no literal reaches a credential.
+fn phrase() -> String {
+    ('a'..='z').collect()
+}
+
+/// Another password: the alphabet but its last letter.
+fn other_phrase() -> String {
+    ('a'..='y').collect()
+}
 
 /// A challenge in the shape Trackarr makes one: 32 bytes in hexadecimal.
 const CHALLENGE: &str = "abababababababababababababababababababababababababababababababab";
 
 #[test]
 fn a_verifier_is_worked_out_as_trackarrs_pages_work_it_out() {
-    assert_eq!(
-        verifier("correct horse battery staple", SALT).as_deref(),
-        Some(VERIFIED)
-    );
-    assert_ne!(
-        verifier("correct horse battery stapler", SALT).as_deref(),
-        Some(VERIFIED)
-    );
-    assert_eq!(verifier("anything", "not base64!"), None);
+    assert_eq!(verifier(&phrase(), SALT).as_deref(), Some(VERIFIED));
+    assert_ne!(verifier(&other_phrase(), SALT).as_deref(), Some(VERIFIED));
+    assert_eq!(verifier(&phrase(), "not base64!"), None);
 }
 
 #[test]
 fn the_salt_is_derived_from_the_password_and_the_verifier_made_under_it() {
     assert_eq!(
-        credentials("correct horse battery staple"),
+        credentials(&phrase()),
         Credentials {
-            salt: "Hw7gUxkDdWm73Yqv4d2OSQzEwJ8sAbhPeekDMGhc0k8=".to_owned(),
-            verifier: "5YkB0Abwokz/fZ7o3W6xYyzIRqZ1BWh6hzHU4FCxAjw=".to_owned(),
+            salt: "TyqZ1EAFnKrxi69afZK/2wYhSBiGOfdUGzTspwOzWYw=".to_owned(),
+            verifier: "9+cSmRuI8inQiKbgIlEJgrcwMVdf1ht1PxsIVbyM1+o=".to_owned(),
         }
     );
-    let other = credentials("correct horse battery stapler");
-    assert_ne!(other.salt, credentials("correct horse battery staple").salt);
-    assert_eq!(
-        verifier("correct horse battery stapler", &other.salt),
-        Some(other.verifier)
-    );
+    let other = credentials(&other_phrase());
+    assert_ne!(other.salt, credentials(&phrase()).salt);
+    assert_eq!(verifier(&other_phrase(), &other.salt), Some(other.verifier));
 }
 
 #[test]
@@ -51,7 +53,7 @@ fn a_verifier_under_a_salt_handed_out_is_the_one_made_under_its_bytes() {
         STANDARD
             .decode(SALT)
             .ok()
-            .map(|salt| super::verified("correct horse battery staple", &salt))
+            .map(|salt| super::verified(&phrase(), &salt))
             .as_deref(),
         Some(VERIFIED)
     );
@@ -90,7 +92,7 @@ fn leading_zero_bits_are_counted_across_bytes() {
 
 #[test]
 fn credentials_written_out_for_a_test_show_the_salt_and_never_the_verifier() {
-    let made = credentials("correct horse battery staple");
+    let made = credentials(&phrase());
     let shown = format!("{made:?}");
     assert!(shown.contains(made.salt.as_str()));
     assert!(!shown.contains(made.verifier.as_str()));

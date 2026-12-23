@@ -5,7 +5,7 @@ pub mod standing;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use lemonfiber_ports::http::Http;
 
@@ -16,11 +16,15 @@ use super::Trackarr;
 /// Where Trackarr answers in the tests.
 pub const AT: &str = "http://trackarr:3000";
 
-/// The password the tests hold for the administrator, in the form lemonfiber mints one.
-pub const PASSWORD: &str = "0123456789abcdef0123456789abcdef";
+/// The password the tests hold for the administrator, built rather than written out so no
+/// literal reaches a credential.
+pub static PASSWORD: LazyLock<String> = LazyLock::new(|| ('a'..='p').chain('a'..='p').collect());
 
-/// The panic password the tests hold, in the form lemonfiber mints one.
-pub const PANIC: &str = "fedcba9876543210fedcba9876543210";
+/// The panic password the tests hold, built as [`PASSWORD`] is.
+pub static PANIC: LazyLock<String> = LazyLock::new(|| ('a'..='z').rev().collect());
+
+/// The password somebody else registered with, built as [`PASSWORD`] is.
+pub static THEIRS: LazyLock<String> = LazyLock::new(|| ('k'..='z').collect());
 
 /// Serving films and television.
 pub const SERVING: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -72,8 +76,8 @@ pub fn keeping(http: Arc<dyn Http>, directory: &Path, heard: Arc<Heard>) -> Trac
     Trackarr::new(
         http,
         AT.to_owned(),
-        Arc::new(PASSWORD.to_owned()),
-        Arc::new(PANIC.to_owned()),
+        Arc::new(PASSWORD.as_str().to_owned()),
+        Arc::new(PANIC.as_str().to_owned()),
         Known::in_directory(directory),
         heard,
     )

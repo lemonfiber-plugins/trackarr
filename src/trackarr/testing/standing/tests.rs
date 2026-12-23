@@ -7,7 +7,7 @@ use lemonfiber_ports::http::{Http as _, Method, Request};
 use serde_json::{json, Value};
 
 use super::{Standing, PAGE};
-use crate::trackarr::testing::AT;
+use crate::trackarr::testing::{AT, THEIRS};
 
 fn asked(method: Method, url: &str, body: Option<Value>, json: bool) -> Request {
     Request {
@@ -246,7 +246,7 @@ async fn a_sign_in_with_a_challenge_never_handed_out_is_refused() {
 
 #[tokio::test]
 async fn a_sign_in_it_refuses_is_counted_against_the_name_signed_in_to() {
-    let standing = Standing::registered_by_its_page("someone", "their own password", true);
+    let standing = Standing::registered_by_its_page("someone", THEIRS.as_str(), true);
     let (_, given) = answered(
         &standing,
         asked(

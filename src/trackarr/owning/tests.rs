@@ -11,7 +11,7 @@ use crate::trackarr::deriving::verifier;
 use crate::trackarr::known::Known;
 use crate::trackarr::signing::{CHALLENGE, LOGIN};
 use crate::trackarr::testing::standing::Standing;
-use crate::trackarr::testing::{trackarr, AT, PANIC, PASSWORD};
+use crate::trackarr::testing::{trackarr, AT, PANIC, PASSWORD, THEIRS};
 use crate::trackarr::{Trackarr, ADMINISTRATOR, PANIC as PANIC_FIELD, PASSWORD as PASSWORD_FIELD};
 
 const OPEN: &str =
@@ -45,8 +45,9 @@ async fn claiming_registers_the_minted_administrator_through_trackarrs_own_sign_
     assert!(accounts.iter().all(|account| {
         account.name == ADMINISTRATOR
             && account.admin
-            && account.panic.as_deref() == Some(PANIC)
-            && verifier(PASSWORD, &account.salt).as_deref() == Some(account.verifier.as_str())
+            && account.panic.as_deref() == Some(PANIC.as_str())
+            && verifier(PASSWORD.as_str(), &account.salt).as_deref()
+                == Some(account.verifier.as_str())
     }));
     let sent: Option<Value> = standing
         .requests()
@@ -74,7 +75,7 @@ async fn claiming_registers_the_minted_administrator_through_trackarrs_own_sign_
         request
             .body
             .as_deref()
-            .is_some_and(|body| body.contains(PASSWORD))
+            .is_some_and(|body| body.contains(PASSWORD.as_str()))
     });
     assert!(!carried, "the password itself was sent to Trackarr");
     assert_eq!(adapter.owner().await.ok(), Some(Owner::Ours));
@@ -82,7 +83,7 @@ async fn claiming_registers_the_minted_administrator_through_trackarrs_own_sign_
 
 #[tokio::test]
 async fn a_claim_of_a_trackarr_already_ours_registers_nothing_more() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     assert_eq!(
         trackarr(standing.clone()).claim().await.ok(),
         Some(Claim::Held(Owner::Ours))
@@ -93,9 +94,9 @@ async fn a_claim_of_a_trackarr_already_ours_registers_nothing_more() {
 #[tokio::test]
 async fn a_trackarr_whose_administrator_somebody_else_registered_is_theirs_and_left_as_it_is() {
     for standing in [
-        Standing::registered_by_its_page("someone", "their own password", true),
-        Standing::registered_by_its_page(ADMINISTRATOR, "their own password", true),
-        Standing::held_by(ADMINISTRATOR, PASSWORD, false),
+        Standing::registered_by_its_page("someone", THEIRS.as_str(), true),
+        Standing::registered_by_its_page(ADMINISTRATOR, THEIRS.as_str(), true),
+        Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), false),
     ] {
         let before = standing.accounts().len();
         let adapter = trackarr(standing.clone());
@@ -112,7 +113,7 @@ async fn a_trackarr_whose_administrator_somebody_else_registered_is_theirs_and_l
 
 #[tokio::test]
 async fn an_administrator_asked_for_a_second_factor_once_its_password_is_proven_is_ours() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     standing.asking_a_second_factor();
     assert_eq!(trackarr(standing).owner().await.ok(), Some(Owner::Ours));
 }
@@ -120,7 +121,7 @@ async fn an_administrator_asked_for_a_second_factor_once_its_password_is_proven_
 #[tokio::test]
 async fn somebody_registering_first_while_the_claim_works_leaves_trackarr_theirs() {
     for open in [false, true] {
-        let standing = Standing::taken_first_by("someone", "their own password", open);
+        let standing = Standing::taken_first_by("someone", THEIRS.as_str(), open);
         assert_eq!(
             trackarr(standing.clone()).claim().await.ok(),
             Some(Claim::Held(Owner::Theirs))
@@ -133,7 +134,7 @@ async fn somebody_registering_first_while_the_claim_works_leaves_trackarr_theirs
             .collect();
         assert_eq!(admins, ["someone"]);
     }
-    let named_alike = Standing::taken_first_by(ADMINISTRATOR, "their own password", true);
+    let named_alike = Standing::taken_first_by(ADMINISTRATOR, THEIRS.as_str(), true);
     assert_eq!(
         trackarr(named_alike.clone()).claim().await.ok(),
         Some(Claim::Held(Owner::Theirs))
@@ -202,10 +203,10 @@ async fn no_password_or_panic_password_held_is_refused_before_anything_is_regist
     let unheld: [(Arc<dyn Holding>, Arc<dyn Holding>); 2] = [
         (
             Arc::new(Upstream::in_directory(&nowhere, PASSWORD_FIELD)),
-            Arc::new(PANIC.to_owned()),
+            Arc::new(PANIC.as_str().to_owned()),
         ),
         (
-            Arc::new(PASSWORD.to_owned()),
+            Arc::new(PASSWORD.as_str().to_owned()),
             Arc::new(Upstream::in_directory(&nowhere, PANIC_FIELD)),
         ),
     ];

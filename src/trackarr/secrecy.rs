@@ -8,36 +8,36 @@ use lemonfiber_ports::service::{Ownership as _, Sourcing as _};
 use super::deriving::credentials;
 use super::signing::UNKEPT;
 use super::testing::standing::{mark_of, Standing};
-use super::testing::{keeping, Directory, Heard, PANIC, PASSWORD};
+use super::testing::{keeping, Directory, Heard, PANIC, PASSWORD, THEIRS};
 use super::ADMINISTRATOR;
 
 /// Every Trackarr the adapter meets: fresh, its own, asking a second factor, its own but no
 /// administrator, somebody else's, refusing sign-ups, pausing sign-ins, and raced to its
 /// first account.
 fn trackarrs() -> Vec<Arc<Standing>> {
-    let factored = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let factored = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     factored.asking_a_second_factor();
-    let paused = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let paused = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     paused.pausing_sign_ins();
     vec![
         Standing::fresh(4),
-        Standing::held_by(ADMINISTRATOR, PASSWORD, true),
+        Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true),
         factored,
-        Standing::held_by(ADMINISTRATOR, PASSWORD, false),
-        Standing::registered_by_its_page(ADMINISTRATOR, "their own password", true),
+        Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), false),
+        Standing::registered_by_its_page(ADMINISTRATOR, THEIRS.as_str(), true),
         Standing::refusing_sign_ups(400, "Registration failed"),
         paused,
-        Standing::taken_first_by(ADMINISTRATOR, "their own password", true),
+        Standing::taken_first_by(ADMINISTRATOR, THEIRS.as_str(), true),
     ]
 }
 
 /// What `standing` holds or was sent that is a secret: the passwords, the verifier, the
 /// mark, each key and each cookie.
 fn secrets(standing: &Standing) -> Vec<String> {
-    let made = credentials(PASSWORD);
+    let made = credentials(PASSWORD.as_str());
     let mut secrets = vec![
-        PASSWORD.to_owned(),
-        PANIC.to_owned(),
+        PASSWORD.as_str().to_owned(),
+        PANIC.as_str().to_owned(),
         made.verifier,
         mark_of(ADMINISTRATOR),
     ];
@@ -99,7 +99,7 @@ async fn no_secret_reaches_a_line_told_or_a_refusal_answered() {
 async fn a_mark_that_cannot_be_kept_is_told_naming_why_and_never_the_mark() {
     let directory = Directory::new();
     let heard = Heard::new();
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     let adapter = keeping(
         standing.clone(),
         &directory.path().join("not there"),

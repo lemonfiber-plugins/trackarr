@@ -67,7 +67,7 @@ fn the_release_is_read_with_its_name_quoted_or_bare_and_nothing_else_is_taken() 
 
 #[tokio::test]
 async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_category() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     let api = trackarr(standing.clone()).torznab().await;
     let key = standing
         .accounts()
@@ -91,7 +91,7 @@ async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_categ
 
 #[tokio::test]
 async fn capabilities_naming_no_category_hand_on_nothing_and_say_why() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     standing.answering_capabilities(200, SERVING_NONE);
     assert_eq!(detail(trackarr(standing).torznab().await), NO_CATEGORY);
 }
@@ -108,7 +108,7 @@ async fn capabilities_refused_or_not_answered_are_refused_in_trackarrs_words() {
             "Trackarr answered 429 for its Torznab capabilities",
         ),
     ] {
-        let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+        let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
         standing.answering_capabilities(status, body);
         assert_eq!(detail(trackarr(standing).torznab().await), said);
     }

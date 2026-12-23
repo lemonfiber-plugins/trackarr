@@ -7,7 +7,7 @@ use super::{SignedIn, API_KEY, CHALLENGE, CHALLENGE_SPENT, LOGIN, NOT_OURS, SECO
 use crate::trackarr::deriving::credentials;
 use crate::trackarr::known::{Known, COOKIE};
 use crate::trackarr::testing::standing::{mark_of, Standing, SESSION};
-use crate::trackarr::testing::{keeping, trackarr, Directory, Heard, PASSWORD};
+use crate::trackarr::testing::{keeping, trackarr, Directory, Heard, PASSWORD, THEIRS};
 use crate::trackarr::ADMINISTRATOR;
 
 /// Trackarr's salt and challenge for the administrator lemonfiber registered.
@@ -16,7 +16,7 @@ fn given() -> Answer {
         200,
         format!(
             r#"{{"salt":"{}","challenge":"{}"}}"#,
-            credentials(PASSWORD).salt,
+            credentials(PASSWORD.as_str()).salt,
             "c".repeat(64)
         ),
     )
@@ -31,7 +31,7 @@ fn detail<T: std::fmt::Debug>(said: Result<T, Failure>) -> String {
 
 #[tokio::test]
 async fn it_signs_in_as_the_administrator_with_the_verifier_its_password_makes_under_its_salt() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     let session = match trackarr(standing.clone()).signed_in().await {
         Ok(SignedIn::Session {
             cookies,
@@ -61,18 +61,18 @@ async fn it_signs_in_as_the_administrator_with_the_verifier_its_password_makes_u
         .unwrap_or_default();
     assert_eq!(fields, ["challenge", "username", "verifier"]);
     let carried = asked.iter().any(|request| {
-        request.url.contains(PASSWORD)
+        request.url.contains(PASSWORD.as_str())
             || request
                 .body
                 .as_deref()
-                .is_some_and(|body| body.contains(PASSWORD))
+                .is_some_and(|body| body.contains(PASSWORD.as_str()))
     });
     assert!(!carried, "the password itself was sent to Trackarr");
 }
 
 #[tokio::test]
 async fn an_account_that_is_not_the_administrator_signs_in_as_no_administrator() {
-    let said = trackarr(Standing::held_by(ADMINISTRATOR, PASSWORD, false))
+    let said = trackarr(Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), false))
         .signed_in()
         .await;
     assert!(matches!(
@@ -88,10 +88,10 @@ async fn an_account_that_is_not_the_administrator_signs_in_as_no_administrator()
 async fn no_sign_in_is_sent_where_the_account_under_the_name_was_not_registered_with_the_password()
 {
     for standing in [
-        Standing::registered_by_its_page("someone", PASSWORD, true),
-        Standing::registered_by_its_page(ADMINISTRATOR, "their own password", true),
-        Standing::registered_by_its_page(ADMINISTRATOR, PASSWORD, true),
-        Standing::held_by(ADMINISTRATOR, "their own password", true),
+        Standing::registered_by_its_page("someone", PASSWORD.as_str(), true),
+        Standing::registered_by_its_page(ADMINISTRATOR, THEIRS.as_str(), true),
+        Standing::registered_by_its_page(ADMINISTRATOR, PASSWORD.as_str(), true),
+        Standing::held_by(ADMINISTRATOR, THEIRS.as_str(), true),
     ] {
         assert_eq!(
             trackarr(standing.clone()).signed_in().await.ok(),
@@ -124,7 +124,7 @@ async fn a_sign_in_trackarr_refuses_once_the_salt_is_lemonfibers_is_refused() {
 #[tokio::test]
 async fn the_mark_trackarr_sets_is_kept_and_presented_so_a_paused_name_still_signs_in() {
     let directory = Directory::new();
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     let heard = Heard::new();
     let adapter = keeping(standing.clone(), directory.path(), heard.clone());
     assert!(matches!(
@@ -163,7 +163,7 @@ async fn the_mark_trackarr_sets_is_kept_and_presented_so_a_paused_name_still_sig
 
 #[tokio::test]
 async fn a_second_factor_asked_once_the_password_is_proven_is_said_so() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     standing.asking_a_second_factor();
     assert_eq!(
         trackarr(standing).signed_in().await.ok(),
@@ -240,7 +240,7 @@ async fn what_cannot_be_read_or_used_is_refused_and_a_busy_trackarr_is_unavailab
 
 #[tokio::test]
 async fn the_administrators_key_is_read_under_its_session_and_made_once() {
-    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     let first = trackarr(standing.clone()).administrators_key().await.ok();
     let again = trackarr(standing.clone()).administrators_key().await.ok();
     assert!(first.is_some());
@@ -260,11 +260,17 @@ async fn the_administrators_key_is_read_under_its_session_and_made_once() {
 
 #[tokio::test]
 async fn no_key_is_read_where_the_administrator_is_not_lemonfibers_or_asks_a_second_factor() {
-    let factored = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let factored = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     factored.asking_a_second_factor();
     for (standing, said) in [
-        (Standing::held_by("someone", PASSWORD, true), NOT_OURS),
-        (Standing::held_by(ADMINISTRATOR, PASSWORD, false), NOT_OURS),
+        (
+            Standing::held_by("someone", PASSWORD.as_str(), true),
+            NOT_OURS,
+        ),
+        (
+            Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), false),
+            NOT_OURS,
+        ),
         (factored, SECOND_FACTOR),
     ] {
         assert_eq!(
