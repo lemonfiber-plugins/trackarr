@@ -6,7 +6,7 @@ rust-version = "1.95"
 repository = "https://github.com/lemonfiber-plugins/trackarr"
 authors = ["NightWorks.io"]
 license-file = "LICENSE"
-description = "Speaks lemonfiber's indexer.source contract in front of Trackarr, through the Torznab API Trackarr answers with the key the operator pastes"
+description = "Speaks lemonfiber's owner.claim and indexer.source contracts in front of Trackarr: claims its administrator and hands on the Torznab API Trackarr answers with that administrator's key"
 publish = false
 
 [[bin]]
@@ -15,10 +15,12 @@ path = "src/main.rs"
 
 [dependencies]
 async-trait = "0.1"
+base64 = "0.23"
 lemonfiber-adapter-kit = { git = "https://github.com/lemonfiber/lemonfiber", rev = "171ecd904251343596020dd93d86ec1e3c4c7de2" }
 lemonfiber-contract = { git = "https://github.com/lemonfiber/lemonfiber", rev = "171ecd904251343596020dd93d86ec1e3c4c7de2" }
 lemonfiber-ports = { git = "https://github.com/lemonfiber/lemonfiber", rev = "171ecd904251343596020dd93d86ec1e3c4c7de2" }
 reqwest = { version = "0.13", default-features = false }
+ring = "0.17"
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -39,9 +39,9 @@ async fn answered(
 }
 
 #[test]
-fn it_speaks_the_source_contract_and_names_the_release_its_recordings_were_taken_from() {
+fn it_speaks_the_claim_and_source_contracts_and_names_the_release_its_recordings_were_taken_from() {
     let said = about();
-    assert_eq!(said.speaks, ["indexer.source@1"]);
+    assert_eq!(said.speaks, ["owner.claim@1", "indexer.source@1"]);
     assert_eq!(said.upstream, UPSTREAM);
     assert_eq!(
         said.releases
@@ -61,6 +61,7 @@ async fn about_is_answered_under_the_plugin_s_key_and_nothing_without_it() {
     for key in [None, Some("not-the-plugin-s-key")] {
         for (method, path) in [
             ("POST", "/lemonfiber/indexer.source/v1/torznab".to_owned()),
+            ("POST", "/lemonfiber/owner.claim/v1/claim".to_owned()),
             ("GET", about_path()),
         ] {
             let fake = Fake::silent();

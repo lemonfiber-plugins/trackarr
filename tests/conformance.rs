@@ -146,7 +146,7 @@ async fn every_case_of_every_contract_spoken_is_recorded_and_read_as_the_core_re
         assert!(!root().join("conformance").exists());
         return;
     }
-    assert_eq!(spoken, ["indexer.source@1"]);
+    assert_eq!(spoken, ["owner.claim@1", "indexer.source@1"]);
     let mut faults = Vec::new();
     for capability in lemonfiber_contract::capabilities::all() {
         let named = lemonfiber_contract::spoken(capability.name, capability.major);

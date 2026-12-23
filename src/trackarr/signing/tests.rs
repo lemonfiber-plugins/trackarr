@@ -1,0 +1,304 @@
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_ports::http::Method;
+use lemonfiber_ports::service::Failure;
+use serde_json::Value;
+
+use super::{SignedIn, API_KEY, CHALLENGE, CHALLENGE_SPENT, LOGIN, NOT_OURS, SECOND_FACTOR};
+use crate::trackarr::deriving::credentials;
+use crate::trackarr::known::{Known, COOKIE};
+use crate::trackarr::testing::standing::{mark_of, Standing, SESSION};
+use crate::trackarr::testing::{keeping, trackarr, Directory, PASSWORD};
+use crate::trackarr::ADMINISTRATOR;
+
+/// Trackarr's salt and challenge for the administrator lemonfiber registered.
+fn given() -> Answer {
+    Answer::reply(
+        200,
+        format!(
+            r#"{{"salt":"{}","challenge":"{}"}}"#,
+            credentials(PASSWORD).salt,
+            "c".repeat(64)
+        ),
+    )
+}
+
+fn detail<T: std::fmt::Debug>(said: Result<T, Failure>) -> String {
+    match said {
+        Err(Failure::Refused { detail, .. }) => detail,
+        other => format!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn it_signs_in_as_the_administrator_with_the_verifier_its_password_makes_under_its_salt() {
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let session = match trackarr(standing.clone()).signed_in().await {
+        Ok(SignedIn::Session {
+            cookies,
+            administrator,
+        }) => Some((cookies, administrator)),
+        _ => None,
+    };
+    assert!(session
+        .as_ref()
+        .is_some_and(|(_, administrator)| *administrator));
+    let cookies = session.map(|(cookies, _)| cookies).unwrap_or_default();
+    assert!(cookies.starts_with(&format!("{SESSION}=")));
+    assert!(cookies.ends_with(&format!("; {COOKIE}={}", mark_of(ADMINISTRATOR))));
+    assert_eq!(standing.paths(), [CHALLENGE, LOGIN]);
+    let asked = standing.requests();
+    assert!(asked
+        .first()
+        .is_some_and(|request| request.url.ends_with("?username=lemonfiber")));
+    let sent: Option<Value> = asked
+        .get(1)
+        .and_then(|request| request.body.as_deref())
+        .and_then(|body| serde_json::from_str(body).ok());
+    let fields: Vec<String> = sent
+        .as_ref()
+        .and_then(Value::as_object)
+        .map(|fields| fields.keys().cloned().collect())
+        .unwrap_or_default();
+    assert_eq!(fields, ["challenge", "username", "verifier"]);
+    let carried = asked.iter().any(|request| {
+        request.url.contains(PASSWORD)
+            || request
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains(PASSWORD))
+    });
+    assert!(!carried, "the password itself was sent to Trackarr");
+}
+
+#[tokio::test]
+async fn an_account_that_is_not_the_administrator_signs_in_as_no_administrator() {
+    let said = trackarr(Standing::held_by(ADMINISTRATOR, PASSWORD, false))
+        .signed_in()
+        .await;
+    assert!(matches!(
+        said,
+        Ok(SignedIn::Session {
+            administrator: false,
+            ..
+        })
+    ));
+}
+
+#[tokio::test]
+async fn no_sign_in_is_sent_where_the_account_under_the_name_was_not_registered_with_the_password()
+{
+    for standing in [
+        Standing::registered_by_its_page("someone", PASSWORD, true),
+        Standing::registered_by_its_page(ADMINISTRATOR, "their own password", true),
+        Standing::registered_by_its_page(ADMINISTRATOR, PASSWORD, true),
+        Standing::held_by(ADMINISTRATOR, "their own password", true),
+    ] {
+        assert_eq!(
+            trackarr(standing.clone()).signed_in().await.ok(),
+            Some(SignedIn::Refused)
+        );
+        assert_eq!(standing.paths(), [CHALLENGE]);
+        assert!(standing.failed_sign_ins().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_sign_in_trackarr_refuses_once_the_salt_is_lemonfibers_is_refused() {
+    let fake = Fake::by_route_in_turn(vec![
+        (Method::Get, CHALLENGE, vec![given()]),
+        (
+            Method::Post,
+            LOGIN,
+            vec![Answer::reply(
+                401,
+                r#"{"statusCode":401,"message":"Invalid credentials"}"#,
+            )],
+        ),
+    ]);
+    assert_eq!(
+        trackarr(fake).signed_in().await.ok(),
+        Some(SignedIn::Refused)
+    );
+}
+
+#[tokio::test]
+async fn the_mark_trackarr_sets_is_kept_and_presented_so_a_paused_name_still_signs_in() {
+    let directory = Directory::new();
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let adapter = keeping(standing.clone(), directory.path());
+    assert!(matches!(
+        adapter.signed_in().await,
+        Ok(SignedIn::Session { .. })
+    ));
+    let mark = mark_of(ADMINISTRATOR);
+    assert_eq!(
+        Known::in_directory(directory.path()).recalled().await,
+        Some(mark.clone())
+    );
+    standing.pausing_sign_ins();
+    assert!(matches!(
+        adapter.signed_in().await,
+        Ok(SignedIn::Session { .. })
+    ));
+    let presented = format!("{COOKIE}={mark}");
+    let carried = standing
+        .requests()
+        .iter()
+        .filter(|request| {
+            request.url.ends_with(LOGIN)
+                && request
+                    .headers
+                    .iter()
+                    .any(|(name, value)| name == "cookie" && *value == presented)
+        })
+        .count();
+    assert_eq!(carried, 1);
+    assert!(matches!(
+        trackarr(standing).signed_in().await,
+        Err(Failure::Unavailable { .. })
+    ));
+}
+
+#[tokio::test]
+async fn a_second_factor_asked_once_the_password_is_proven_is_said_so() {
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    standing.asking_a_second_factor();
+    assert_eq!(
+        trackarr(standing).signed_in().await.ok(),
+        Some(SignedIn::SecondFactor)
+    );
+}
+
+#[tokio::test]
+async fn a_challenge_trackarr_no_longer_holds_is_refused_rather_than_read_as_anyone_s() {
+    let fake = Fake::by_route_in_turn(vec![
+        (Method::Get, CHALLENGE, vec![given()]),
+        (
+            Method::Post,
+            LOGIN,
+            vec![Answer::reply(
+                401,
+                format!(r#"{{"statusCode":401,"message":"{CHALLENGE_SPENT}"}}"#),
+            )],
+        ),
+    ]);
+    assert_eq!(detail(trackarr(fake).signed_in().await), CHALLENGE_SPENT);
+}
+
+#[tokio::test]
+async fn a_refusal_trackarr_did_not_write_as_json_is_a_refused_sign_in() {
+    let fake = Fake::by_route_in_turn(vec![
+        (Method::Get, CHALLENGE, vec![given()]),
+        (
+            Method::Post,
+            LOGIN,
+            vec![Answer::reply(401, "Unauthorized")],
+        ),
+    ]);
+    assert_eq!(
+        trackarr(fake).signed_in().await.ok(),
+        Some(SignedIn::Refused)
+    );
+}
+
+#[tokio::test]
+async fn what_cannot_be_read_or_used_is_refused_and_a_busy_trackarr_is_unavailable() {
+    let cases = [
+        (
+            Answer::reply(200, "not json"),
+            None,
+            "Trackarr's salt and challenge could not be read: the answer is not in the shape expected at line 1 column 2",
+        ),
+        (
+            given(),
+            Some(Answer::reply(200, r#"{"success":true,"user":{"isAdmin":true}}"#)),
+            "Trackarr's sign-in set no session",
+        ),
+        (
+            given(),
+            Some(Answer::reply(200, r#"{"success":true}"#)),
+            "Trackarr's sign-in could not be read: the answer is not in the shape expected at line 1 column 16",
+        ),
+    ];
+    for (challenge, login, said) in cases {
+        let fake = Fake::by_route_in_turn(vec![
+            (Method::Get, CHALLENGE, vec![challenge]),
+            (Method::Post, LOGIN, login.into_iter().collect()),
+        ]);
+        assert_eq!(detail(trackarr(fake).signed_in().await), said);
+    }
+    for (status, failure) in [(429, "Unavailable"), (403, "Unauthorised")] {
+        let fake = Fake::by_route_in_turn(vec![
+            (Method::Get, CHALLENGE, vec![given()]),
+            (Method::Post, LOGIN, vec![Answer::reply(status, "{}")]),
+        ]);
+        assert!(format!("{:?}", trackarr(fake).signed_in().await).contains(failure));
+    }
+}
+
+#[tokio::test]
+async fn the_administrators_key_is_read_under_its_session_and_made_once() {
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    let first = trackarr(standing.clone()).administrators_key().await.ok();
+    let again = trackarr(standing.clone()).administrators_key().await.ok();
+    assert!(first.is_some());
+    assert_eq!(first, again);
+    assert_eq!(
+        standing.paths(),
+        [CHALLENGE, LOGIN, API_KEY, CHALLENGE, LOGIN, API_KEY]
+    );
+    assert!(standing.requests().iter().all(|request| {
+        !request.url.ends_with(API_KEY)
+            || request
+                .headers
+                .iter()
+                .any(|(name, value)| name == "cookie" && value.starts_with(&format!("{SESSION}=")))
+    }));
+}
+
+#[tokio::test]
+async fn no_key_is_read_where_the_administrator_is_not_lemonfibers_or_asks_a_second_factor() {
+    let factored = Standing::held_by(ADMINISTRATOR, PASSWORD, true);
+    factored.asking_a_second_factor();
+    for (standing, said) in [
+        (Standing::held_by("someone", PASSWORD, true), NOT_OURS),
+        (Standing::held_by(ADMINISTRATOR, PASSWORD, false), NOT_OURS),
+        (factored, SECOND_FACTOR),
+    ] {
+        assert_eq!(
+            detail(trackarr(standing.clone()).administrators_key().await),
+            said
+        );
+        assert!(!standing.paths().iter().any(|path| path == API_KEY));
+    }
+}
+
+#[tokio::test]
+async fn a_key_not_in_trackarrs_shape_or_a_session_it_refuses_is_not_handed_on() {
+    let signed = || Answer::Headed {
+        status: 200,
+        headers: vec![("set-cookie".to_owned(), format!("{SESSION}=s; Path=/"))],
+        body: r#"{"success":true,"user":{"isAdmin":true}}"#.to_owned(),
+    };
+    for (keyed, said) in [
+        (
+            Answer::reply(200, r#"{"apiKey":null}"#),
+            "Trackarr answered no Torznab key in the shape it makes one",
+        ),
+        (
+            Answer::reply(200, r#"{"apiKey":"0011"}"#),
+            "Trackarr answered no Torznab key in the shape it makes one",
+        ),
+        (
+            Answer::reply(401, r#"{"message":"Unauthorized"}"#),
+            "Err(Unauthorised { service: \"trackarr\" })",
+        ),
+    ] {
+        let fake = Fake::by_route_in_turn(vec![
+            (Method::Get, CHALLENGE, vec![given()]),
+            (Method::Post, LOGIN, vec![signed()]),
+            (Method::Get, API_KEY, vec![keyed]),
+        ]);
+        assert_eq!(detail(trackarr(fake).administrators_key().await), said);
+    }
+}

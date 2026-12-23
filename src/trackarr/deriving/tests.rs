@@ -1,0 +1,89 @@
+use std::time::Duration;
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+
+use super::{credentials, leading_zero_bits, verifier, worked, Credentials, Worked, MOST_BITS};
+
+/// The bytes 0 to 31, in base64.
+const SALT: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+/// The verifier PBKDF2-HMAC-SHA256 in 100,000 rounds and SHA-256 make of
+/// `correct horse battery staple` under [`SALT`], as Python's `hashlib` works it out.
+const VERIFIED: &str = "pjJiqV5nf31+v4/TPvZEgtltmS9UiTITPnV8kUxItHs=";
+
+/// A challenge in the shape Trackarr makes one: 32 bytes in hexadecimal.
+const CHALLENGE: &str = "abababababababababababababababababababababababababababababababab";
+
+#[test]
+fn a_verifier_is_worked_out_as_trackarrs_pages_work_it_out() {
+    assert_eq!(
+        verifier("correct horse battery staple", SALT).as_deref(),
+        Some(VERIFIED)
+    );
+    assert_ne!(
+        verifier("correct horse battery stapler", SALT).as_deref(),
+        Some(VERIFIED)
+    );
+    assert_eq!(verifier("anything", "not base64!"), None);
+}
+
+#[test]
+fn the_salt_is_derived_from_the_password_and_the_verifier_made_under_it() {
+    assert_eq!(
+        credentials("correct horse battery staple"),
+        Credentials {
+            salt: "Hw7gUxkDdWm73Yqv4d2OSQzEwJ8sAbhPeekDMGhc0k8=".to_owned(),
+            verifier: "5YkB0Abwokz/fZ7o3W6xYyzIRqZ1BWh6hzHU4FCxAjw=".to_owned(),
+        }
+    );
+    let other = credentials("correct horse battery stapler");
+    assert_ne!(other.salt, credentials("correct horse battery staple").salt);
+    assert_eq!(
+        verifier("correct horse battery stapler", &other.salt),
+        Some(other.verifier)
+    );
+}
+
+#[test]
+fn a_verifier_under_a_salt_handed_out_is_the_one_made_under_its_bytes() {
+    assert_eq!(
+        STANDARD
+            .decode(SALT)
+            .ok()
+            .map(|salt| super::verified("correct horse battery staple", &salt))
+            .as_deref(),
+        Some(VERIFIED)
+    );
+}
+
+#[test]
+fn the_first_nonce_with_enough_leading_zero_bits_is_found_and_its_hash_written_in_hex() {
+    assert_eq!(
+        worked(CHALLENGE, 12, Duration::from_secs(60)),
+        Some(Worked {
+            nonce: "6949".to_owned(),
+            hash: "0008b8c2ab03a224cf3b1df68047f12244e916bbf3cfda38548b48a99d2c1edf".to_owned(),
+        })
+    );
+    assert_eq!(
+        worked(CHALLENGE, 0, Duration::ZERO).map(|worked| worked.nonce),
+        Some("0".to_owned())
+    );
+}
+
+#[test]
+fn more_bits_than_trackarr_asks_or_no_time_left_finds_nothing() {
+    assert_eq!(
+        worked(CHALLENGE, MOST_BITS + 1, Duration::from_secs(60)),
+        None
+    );
+    assert_eq!(worked(CHALLENGE, MOST_BITS, Duration::ZERO), None);
+}
+
+#[test]
+fn leading_zero_bits_are_counted_across_bytes() {
+    assert_eq!(leading_zero_bits(&[0, 0, 0x10, 0xff]), 19);
+    assert_eq!(leading_zero_bits(&[0x80]), 0);
+    assert_eq!(leading_zero_bits(&[0, 0]), 16);
+}
