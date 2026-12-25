@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/5fa0002f8cab5947840f7ee43c11d368f29e11a2/contract/plugin-manifest.schema.json
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/50c2ed35dcfa5711eec72eb2e14123491190a645/contract/plugin-manifest.schema.json
 # Trackarr, a private tracker of your own: its application, the tracker peers announce to,
 # and the database and cache both keep their state in. The adapter this repository builds
 # speaks lemonfiber's owner.claim and indexer.source contracts in front of the application:
@@ -80,6 +80,7 @@ asks_for    = "Nothing outside the stack: a fence holds it to the stack's own ne
 user_mode   = "uid"
 network     = { internal = true }
 joins       = ["trackarr-postgres", "trackarr-valkey"]
+with        = "trackarr"
 
 [service.env]
 NODE_ENV               = "production"
@@ -145,6 +146,7 @@ listens     = 8080
 speaks      = ["owner.claim@1", "indexer.source@1"]
 provides    = ["indexer.source"]
 fronts      = "trackarr"
+with        = "trackarr"
 upstream    = { password = { secret = "admin-password" }, panic = { secret = "panic-password" } }
 
 [[secret]]
