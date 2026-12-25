@@ -11,18 +11,34 @@
 
 Trackarr as a first-party lemonfiber plugin filling `indexer.source`: `plugin.toml`,
 the images of Trackarr's website and tracker built from its source (`images/`,
-published by `nested-image.yml`), and the adapter that speaks the `indexer.source@1`
-contract in front of Trackarr's website. The adapter is the Rust crate at the root,
+published by `nested-image.yml`), and the adapter that speaks the `owner.claim@1` and
+`indexer.source@1` contracts in front of Trackarr's website. The adapter is the Rust crate at the root,
 built on `lemonfiber-adapter-kit` from the core at the commit `Cargo.toml` pins, into
 the image the `Dockerfile` builds. `release.yml` publishes that image from every commit
 on `main` and from the train's tag.
 
 ## The rules you cannot break
 
-- **The key is the operator's.** The adapter hands on Trackarr's Torznab API with the
-  `tk_` key the operator copies from Trackarr's Integrations page. lemonfiber mints none,
-  registers no account and holds no sign-in; until the key is given the adapter waits,
-  and Trackarr is a source for nobody.
+- **lemonfiber claims Trackarr and touches nobody else's account** (`D1-R29` to
+  `D1-R31`). The adapter registers the administrator `lemonfiber` through Trackarr's own
+  sign-up only while `/api/auth/status` says Trackarr holds no account, with the minted
+  `password` and `panic` from `upstream.json`. It never registers a second account, and
+  never signs in where the salt Trackarr hands out for the name is not the one it derives
+  from the password: Trackarr counts each refused sign-in against the name and pauses it.
+  The key it hands on is that administrator's own, read signed in as it; the plugin
+  declares no operator key.
+- **The derivation is Trackarr's.** The verifier and the proof of work follow Trackarr's
+  pages at the pinned release (`app/utils/crypto.ts`, `shared/utils/pow.ts`), proved by
+  known answers; the salt's derivation is the adapter's and must never change, or every
+  claimed Trackarr reads as somebody else's.
+- **No secret is told or answered.** The passwords, the verifier, Trackarr's mark, its
+  session and the key never reach a line the adapter tells, a refusal it answers or a
+  test's failure message; `src/trackarr/secrecy.rs` counts what leaks without printing
+  it. The mark is kept owner-only (`0600`) through the kit's `Shared`, and a mark that
+  cannot be kept is told to the adapter's log, naming why and never the mark.
+- **The test Trackarr refuses what Trackarr refuses.** `src/trackarr/testing/standing.rs`
+  stands in for Trackarr's sign-up, sign-in, status and key as its source answers them;
+  move it with the source when the pin moves.
 - **The announce URL is the operator's setting.** Trackarr's website waits until
   `trackarr:announce-url` is set: a default only this machine answers reaches no peer.
 - **Trackarr reaches nothing outside the machine** but pixhost.to, and only while the

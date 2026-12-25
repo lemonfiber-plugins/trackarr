@@ -1,10 +1,18 @@
-//! Trackarr as an indexer source. Its application serves the Torznab API, which answers a
-//! search under a key a Trackarr account holds and its capabilities to anybody. The key the
-//! adapter hands on is the one the operator copied from Trackarr's Integrations page; the
-//! release is the one the application's own page carries.
+//! Trackarr as an indexer source whose administrator lemonfiber claims. Its application
+//! serves the Torznab API, which answers a search under a key a Trackarr account holds and
+//! its capabilities to anybody. The key the adapter hands on is the one Trackarr holds for
+//! the administrator lemonfiber registered, read signed in as it; the release is the one
+//! the application's own page carries.
 
 pub mod caps;
+pub mod deriving;
+pub mod known;
+pub mod owning;
+pub mod signing;
+pub mod telling;
 
+#[cfg(test)]
+mod secrecy;
 #[cfg(test)]
 pub(crate) mod testing;
 
@@ -13,9 +21,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_adapter_kit::credential::Holding;
-use lemonfiber_ports::http::{Http, Method, Request, Response};
+use lemonfiber_adapter_kit::endpoint::Endpoint;
+use lemonfiber_ports::http::{Http, Method, Request, Response, JSON};
 use lemonfiber_ports::service::{Failure, Identity, Sourcing, TorznabApi};
 use serde::Deserialize;
+
+use self::known::Known;
+use self::telling::Telling;
 
 /// What a failure names Trackarr as.
 pub const SERVICE: &str = "trackarr";
@@ -23,8 +35,21 @@ pub const SERVICE: &str = "trackarr";
 /// The name Trackarr gives itself.
 pub const NAME: &str = "Trackarr";
 
-/// The field of `upstream.json` holding the operator's key.
-pub const KEY: &str = "key";
+/// The name of the administrator lemonfiber registers on Trackarr.
+pub const ADMINISTRATOR: &str = "lemonfiber";
+
+/// The field of `upstream.json` holding the password of the administrator lemonfiber minted.
+pub const PASSWORD: &str = "password";
+
+/// The field of `upstream.json` holding the panic password lemonfiber minted, which
+/// Trackarr's first account is registered with.
+pub const PANIC: &str = "panic";
+
+/// What Trackarr's Torznab keys begin with (`server/utils/apiKey.ts`).
+const KEY_PREFIX: &str = "tk_";
+
+/// How many hexadecimal characters follow [`KEY_PREFIX`] in a Torznab key Trackarr makes.
+const KEY_HEX: usize = 40;
 
 /// Where Trackarr answers whether it and the database and cache it keeps its state in
 /// are up.
@@ -62,55 +87,104 @@ struct Health {
 
 /// Trackarr, as the adapter reaches it.
 pub struct Trackarr {
-    http: Arc<dyn Http>,
-    at: String,
-    key: Arc<dyn Holding>,
+    endpoint: Endpoint,
+    password: Arc<dyn Holding>,
+    panic: Arc<dyn Holding>,
+    known: Known,
+    told: Arc<dyn Telling>,
 }
 
 impl Trackarr {
-    /// Trackarr at `at`, asked through `http`, searched with the key `key` holds.
+    /// Trackarr at `at`, asked through `http`, claimed with the password `password` holds
+    /// and the panic password `panic` holds, signed in to presenting the mark `known` keeps,
+    /// telling `told` what fails beside an answer.
     #[must_use]
-    pub fn new(http: Arc<dyn Http>, at: String, key: Arc<dyn Holding>) -> Self {
-        Self { http, at, key }
+    pub fn new(
+        http: Arc<dyn Http>,
+        at: String,
+        password: Arc<dyn Holding>,
+        panic: Arc<dyn Holding>,
+        known: Known,
+        told: Arc<dyn Telling>,
+    ) -> Self {
+        Self {
+            endpoint: Endpoint::new(http, at, SERVICE),
+            password,
+            panic,
+            known,
+            told,
+        }
     }
 
     /// Whether Trackarr answers that it, its database and its cache are up.
     pub async fn answers(&self) -> bool {
-        let Ok(answer) = self.sent(HEALTH).await else {
+        let Ok(answer) = self.sent(Method::Get, HEALTH, None).await else {
             return false;
         };
         answer.status == 200
             && serde_json::from_str::<Health>(&answer.body).is_ok_and(|said| said.status == UP)
     }
 
-    /// Ask Trackarr `GET` at `path`; unavailable where nothing answered.
-    async fn sent(&self, path: &str) -> Result<Response, Failure> {
-        self.http
+    /// Ask Trackarr `method` at `path`, sending `body` as JSON where there is one;
+    /// unavailable where nothing answered.
+    async fn sent(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<String>,
+    ) -> Result<Response, Failure> {
+        self.asked(method, path, body, None).await
+    }
+
+    /// Ask Trackarr `method` at `path`, sending `body` as JSON where there is one and
+    /// carrying `cookies` where there are some; unavailable where nothing answered.
+    async fn asked(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<String>,
+        cookies: Option<&str>,
+    ) -> Result<Response, Failure> {
+        let typed = body
+            .as_ref()
+            .map(|_| ("content-type".to_owned(), JSON.to_owned()));
+        let carried = cookies.map(|cookies| ("cookie".to_owned(), cookies.to_owned()));
+        let headers = typed.into_iter().chain(carried).collect();
+        self.endpoint
             .send(&Request {
-                method: Method::Get,
-                url: format!("{}{path}", self.at),
-                headers: Vec::new(),
-                body: None,
+                method,
+                url: self.endpoint.url(path),
+                headers,
+                body,
                 pinned: None,
                 deadline: Some(PATIENCE),
             })
             .await
-            .map_err(|_| unavailable())
     }
+}
+
+/// Whether `key` is spelled as a Torznab key Trackarr makes: [`KEY_PREFIX`] and
+/// [`KEY_HEX`] lowercase hexadecimal characters.
+fn keyed(key: &str) -> bool {
+    key.strip_prefix(KEY_PREFIX).is_some_and(|hex| {
+        hex.len() == KEY_HEX
+            && hex
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    })
 }
 
 #[async_trait]
 impl Sourcing for Trackarr {
     async fn identity(&self) -> Result<Identity, Failure> {
-        let answer = self.sent(PAGE).await?;
+        let answer = self.sent(Method::Get, PAGE, None).await?;
         if answer.status != 200 {
-            return Err(refused(&format!(
-                "Trackarr answered {} for its page",
-                answer.status
-            )));
+            return Err(self
+                .endpoint
+                .refused(&format!("Trackarr answered {} for its page", answer.status)));
         }
-        let version =
-            release_in(&answer.body).ok_or_else(|| refused("Trackarr's page names no release"))?;
+        let version = release_in(&answer.body)
+            .ok_or_else(|| self.endpoint.refused("Trackarr's page names no release"))?;
         Ok(Identity {
             name: NAME.to_owned(),
             version,
@@ -118,20 +192,23 @@ impl Sourcing for Trackarr {
     }
 
     async fn torznab(&self) -> Result<TorznabApi, Failure> {
-        let api_key = self.key.key().map_err(|why| refused(&why))?;
-        let answer = self.sent(&format!("{TORZNAB}{API}?t=caps")).await?;
+        let api_key = self.administrators_key().await?;
+        let answer = self
+            .sent(Method::Get, &format!("{TORZNAB}{API}?t=caps"), None)
+            .await?;
         if answer.status != 200 {
-            return Err(refused(&format!(
+            return Err(self.endpoint.refused(&format!(
                 "Trackarr answered {} for its Torznab capabilities",
                 answer.status
             )));
         }
-        let categories = caps::categories(&answer.body).map_err(|why| refused(&why))?;
+        let categories =
+            caps::categories(&answer.body).map_err(|why| self.endpoint.refused(&why))?;
         if categories.is_empty() {
-            return Err(refused(NO_CATEGORY));
+            return Err(self.endpoint.refused(NO_CATEGORY));
         }
         Ok(TorznabApi {
-            url: format!("{}{TORZNAB}", self.at),
+            url: self.endpoint.url(TORZNAB),
             api_key,
             categories,
         })
@@ -153,21 +230,6 @@ fn release_in(page: &str) -> Option<String> {
                     .all(|byte| byte.is_ascii_alphanumeric() || b".-+".contains(&byte))
         })
         .map(str::to_owned)
-}
-
-/// A refusal saying `detail`.
-fn refused(detail: &str) -> Failure {
-    Failure::Refused {
-        service: SERVICE.to_owned(),
-        detail: detail.to_owned(),
-    }
-}
-
-/// Trackarr not answering.
-fn unavailable() -> Failure {
-    Failure::Unavailable {
-        service: SERVICE.to_owned(),
-    }
 }
 
 #[cfg(test)]

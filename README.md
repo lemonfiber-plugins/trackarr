@@ -18,35 +18,57 @@ Without it, what your household shares stays on whichever public tracker it was 
   outside the stack.
 - **Its own database and cache**, which only Trackarr's website and tracker reach. They
   have no route off this machine.
-- **Trackarr as a source for your indexer search**, once you give lemonfiber its key.
+- **Trackarr claimed for you.** lemonfiber registers Trackarr's first account, its
+  administrator `lemonfiber`, the moment Trackarr first starts, so nobody else on your
+  network can register first and run it.
+- **Trackarr as a source for your indexer search**, with that administrator's key, which
+  lemonfiber reads from Trackarr itself.
 
 ## What you set up
 
-Trackarr waits for two things only you can give it. `lemonfiber doctor` names each one
-until it is given.
+Trackarr waits for one thing only you can give it, and `lemonfiber doctor` names it
+until it is given: **the announce URL.** Every torrent made on Trackarr tells its peers
+where to announce: the address of Trackarr's tracker as peers outside this machine reach
+it, ending in `/announce`. On your home network that is the address it reaches this
+machine at, then port 6969, such as `http://192.168.1.20:6969/announce`. An address only
+this machine answers reaches no peer, so Trackarr's website waits until you set one:
 
-1. **The announce URL.** Every torrent made on Trackarr tells its peers where to
-   announce: the address of Trackarr's tracker as peers outside this machine reach it,
-   ending in `/announce`. On your home network that is the address it reaches this
-   machine at, then port 6969, such as `http://192.168.1.20:6969/announce`. An address
-   only this machine answers reaches no peer, so Trackarr's website waits until you set
-   one:
+```
+lemonfiber settings set trackarr:announce-url=http://192.168.1.20:6969/announce
+```
 
-   ```
-   lemonfiber settings set trackarr:announce-url=http://192.168.1.20:6969/announce
-   ```
+When Trackarr first starts, lemonfiber registers its administrator, `lemonfiber`, with a
+password and a panic password it makes for it. You copy no key: the adapter signs in as
+that administrator and hands its Torznab key to your indexer search. If that claim cannot
+be made, lemonfiber stops Trackarr again and says why, and the next start claims it
+again, so Trackarr never waits on your network for whoever registers first.
 
-2. **The key.** Open Trackarr's website and sign up. The first account Trackarr makes is
-   its administrator, so sign up before anybody else on your network does. Copy the API
-   key from Integrations in Trackarr's settings and give it to lemonfiber, which reads it
-   from standard input without showing it:
+### Signing in yourself
 
-   ```
-   lemonfiber settings secret trackarr:key
-   ```
+Sign in to Trackarr's website as `lemonfiber`. Both passwords are among the credentials
+`lemonfiber credentials` lists, and it prints one when you ask it to reveal that one and
+confirm, as for every other service lemonfiber claims. The panic password encrypts every
+account and torrent Trackarr holds and restores them; keep it as you keep the
+administrator's password.
 
-   The key searches as that account, and can also upload torrents as it. Until it is
-   given, the adapter waits and Trackarr is a source for nobody.
+The administrator's key reaches the stack's own network alone. It searches as the
+administrator and can also upload torrents as it, which skip Trackarr's moderation.
+
+Trackarr pauses sign-ins to a name for 15 minutes after 20 failed ones from anywhere.
+The adapter keeps the mark Trackarr sets on a browser that signed in, in its own
+configuration directory, readable by its own user alone, so its own sign-in is not paused;
+a browser of yours that has not signed in as `lemonfiber` before can be, while somebody
+keeps guessing. Where the adapter cannot keep the mark, its log says so and why, and its
+sign-ins go on without it.
+
+### A Trackarr somebody else registered first
+
+If Trackarr's first account is not the one lemonfiber registered, such as one you made
+yourself on an earlier release, that Trackarr is yours to run and lemonfiber leaves it
+alone: it registers no second account, signs in as nobody, and never sends a sign-in that
+would count as failed against that account. Trackarr then serves your indexer search
+nothing, and `lemonfiber doctor` says so. To have lemonfiber claim it, reset Trackarr's
+data, or remove Trackarr with its data and install it again.
 
 ## Where it reaches
 
@@ -64,11 +86,18 @@ Trackarr's own check for new releases is turned off.
 
 This repository holds Trackarr's manifest, the images of its website and tracker built
 from Trackarr's source (`images/`), and the adapter that speaks lemonfiber's
-`indexer.source` contract in front of Trackarr: a Rust crate built on the core's adapter
-kit, into the image `ghcr.io/lemonfiber-plugins/trackarr`, published from every commit
-on `main` and from each tag the release train cuts. The adapter hands on the Torznab API
-Trackarr serves, with the API key an account copied from Integrations in Trackarr's
-settings and each category Trackarr names.
+`owner.claim` and `indexer.source` contracts in front of Trackarr: a Rust crate built on
+the core's adapter kit, into the image `ghcr.io/lemonfiber-plugins/trackarr`, published
+from every commit on `main` and from each tag the release train cuts. The adapter
+registers Trackarr's administrator through Trackarr's own sign-up while Trackarr holds no
+account, with the password and panic password lemonfiber mints, and hands on the Torznab
+API Trackarr serves with that administrator's key and each category Trackarr names.
+
+Trackarr's sign-up and sign-in take no password: its pages send a salt and the verifier
+the password amounts to under it. The adapter works both out as those pages do, with the
+salt derived from the password rather than made at random, so the salt Trackarr hands out
+for the name tells it whether the account was registered with that password before it
+sends any sign-in.
 
 ## What is here
 
@@ -80,7 +109,7 @@ settings and each category Trackarr names.
 | `Cargo.toml`, `src/` | The adapter, built on `lemonfiber-adapter-kit` |
 | `Dockerfile` | The adapter's image |
 | `recordings/` | What the pinned Trackarr answered each proof |
-| `conformance/` | What the adapter answered each case of `indexer.source@1`, in front of the pinned Trackarr |
+| `conformance/` | What the adapter answered each case of `owner.claim@1` and `indexer.source@1`, in front of the pinned Trackarr |
 | `targets.toml` | The lemonfiber its checks run against, and the core the adapter is built on |
 | `proofs.json` | What those checks said, committed |
 | `status.toml` | The requirements this repository holds |

@@ -5,8 +5,14 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Failure, Sourcing as _};
 
-use super::testing::{trackarr, AT, KEY, SERVING, SERVING_NONE, TURNED_OFF};
-use super::{release_in, Trackarr, KEY as KEY_FIELD, NO_CATEGORY, PAGE, TORZNAB};
+use super::known::Known;
+use super::signing::{API_KEY, CHALLENGE, LOGIN};
+use super::testing::standing::Standing;
+use super::testing::{trackarr, AT, PASSWORD, SERVING_NONE, TURNED_OFF};
+use super::{
+    keyed, release_in, Trackarr, ADMINISTRATOR, NO_CATEGORY, PAGE, PANIC as PANIC_FIELD,
+    PASSWORD as PASSWORD_FIELD, TORZNAB,
+};
 
 const CAPS: &str = "/api/torznab/api";
 
@@ -60,60 +66,81 @@ fn the_release_is_read_with_its_name_quoted_or_bare_and_nothing_else_is_taken() 
 }
 
 #[tokio::test]
-async fn its_torznab_api_is_handed_on_with_the_operators_key_and_each_category() {
-    let fake = Fake::by_route_in_turn(vec![(Method::Get, CAPS, vec![Answer::reply(200, SERVING)])]);
-    let api = trackarr(fake.clone()).torznab().await;
+async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_category() {
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
+    let api = trackarr(standing.clone()).torznab().await;
+    let key = standing
+        .accounts()
+        .first()
+        .and_then(|account| account.key.clone());
+    assert!(key.as_deref().is_some_and(keyed));
+    let handed = api.ok();
+    assert!(handed
+        .as_ref()
+        .is_some_and(|api| key.as_deref() == Some(api.api_key.as_str())));
     assert_eq!(
-        api.map(|api| (api.url, api.api_key, api.categories)).ok(),
-        Some((format!("{AT}{TORZNAB}"), KEY.to_owned(), vec![2000, 5000]))
+        handed.map(|api| (api.url, api.categories)),
+        Some((format!("{AT}{TORZNAB}"), vec![2000, 5000]))
     );
-    let asked = fake.requests();
-    assert_eq!(asked.len(), 1);
-    assert!(asked
-        .iter()
-        .all(|request| request.url == format!("{AT}{CAPS}?t=caps")));
+    assert_eq!(standing.paths(), [CHALLENGE, LOGIN, API_KEY, CAPS]);
+    assert!(standing
+        .requests()
+        .last()
+        .is_some_and(|request| request.url == format!("{AT}{CAPS}?t=caps")));
 }
 
 #[tokio::test]
 async fn capabilities_naming_no_category_hand_on_nothing_and_say_why() {
-    let fake = Fake::by_route_in_turn(vec![(
-        Method::Get,
-        CAPS,
-        vec![Answer::reply(200, SERVING_NONE)],
-    )]);
-    assert_eq!(detail(trackarr(fake).torznab().await), NO_CATEGORY);
+    let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
+    standing.answering_capabilities(200, SERVING_NONE);
+    assert_eq!(detail(trackarr(standing).torznab().await), NO_CATEGORY);
 }
 
 #[tokio::test]
 async fn capabilities_refused_or_not_answered_are_refused_in_trackarrs_words() {
-    for (answer, said) in [
+    for ((status, body), said) in [
         (
-            Answer::reply(200, TURNED_OFF),
+            (200, TURNED_OFF),
             "Trackarr refused its Torznab capabilities: Torznab API is currently disabled",
         ),
         (
-            Answer::reply(429, ""),
+            (429, ""),
             "Trackarr answered 429 for its Torznab capabilities",
         ),
     ] {
-        let fake = Fake::by_route_in_turn(vec![(Method::Get, CAPS, vec![answer])]);
-        assert_eq!(detail(trackarr(fake).torznab().await), said);
+        let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
+        standing.answering_capabilities(status, body);
+        assert_eq!(detail(trackarr(standing).torznab().await), said);
     }
 }
 
 #[tokio::test]
-async fn no_key_held_is_refused_before_trackarr_is_asked() {
+async fn no_password_held_is_refused_before_trackarr_is_asked() {
     let fake = Fake::silent();
+    let nowhere = std::env::temp_dir().join("trackarr-adapter-holds-nothing");
     let unheld = Trackarr::new(
         fake.clone(),
         AT.to_owned(),
-        Arc::new(Upstream::in_directory(
-            &std::env::temp_dir().join("trackarr-adapter-holds-nothing"),
-            KEY_FIELD,
-        )),
+        Arc::new(Upstream::in_directory(&nowhere, PASSWORD_FIELD)),
+        Arc::new(Upstream::in_directory(&nowhere, PANIC_FIELD)),
+        Known::in_directory(&nowhere),
+        crate::trackarr::testing::Heard::new(),
     );
     assert!(detail(unheld.torznab().await).contains("upstream.json"));
     assert!(fake.requests().is_empty());
+}
+
+#[test]
+fn a_key_is_read_only_in_the_shape_trackarr_makes_one() {
+    assert!(keyed("tk_00112233445566778899aabbccddeeff00112233"));
+    for unkeyed in [
+        "00112233445566778899aabbccddeeff00112233",
+        "tk_00112233445566778899aabbccddeeff0011223",
+        "tk_00112233445566778899AABBCCDDEEFF00112233",
+        "tk_0011223344556677889-aabbccddeeff00112233",
+    ] {
+        assert!(!keyed(unkeyed), "{unkeyed}");
+    }
 }
 
 #[tokio::test]

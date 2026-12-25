@@ -1,5 +1,6 @@
-//! The adapter's process: read the plugin's key, hold the operator's Trackarr key where
-//! lemonfiber writes it, and answer the core until stopped.
+//! The adapter's process: read the plugin's key, hold the passwords lemonfiber minted for
+//! Trackarr's administrator where lemonfiber writes them, keep Trackarr's mark of a signed-in
+//! browser beside them, and answer the core until stopped.
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -9,7 +10,9 @@ use lemonfiber_adapter_kit::settings::{asked, Asked, Settings};
 use lemonfiber_adapter_kit::web::Web;
 use lemonfiber_contract::adapter::about_path;
 use trackarr_adapter::adapter;
-use trackarr_adapter::trackarr::{Trackarr, KEY};
+use trackarr_adapter::trackarr::known::Known;
+use trackarr_adapter::trackarr::telling::Stderr;
+use trackarr_adapter::trackarr::{Trackarr, PANIC, PASSWORD};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -37,7 +40,10 @@ async fn serve(settings: &Settings) -> Result<(), String> {
     let trackarr = Arc::new(Trackarr::new(
         Arc::new(web),
         settings.upstream.clone(),
-        Arc::new(Upstream::in_directory(&settings.configuration, KEY)),
+        Arc::new(Upstream::in_directory(&settings.configuration, PASSWORD)),
+        Arc::new(Upstream::in_directory(&settings.configuration, PANIC)),
+        Known::in_directory(&settings.configuration),
+        Arc::new(Stderr),
     ));
     let listener = tokio::net::TcpListener::bind(&settings.listen)
         .await
