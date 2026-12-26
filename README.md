@@ -73,8 +73,17 @@ If Trackarr's first account is not the one lemonfiber registered, such as one yo
 yourself on an earlier release, that Trackarr is yours to run and lemonfiber leaves it
 alone: it registers no second account, signs in as nobody, and never sends a sign-in that
 would count as failed against that account. Trackarr then serves your indexer search
-nothing, and `lemonfiber doctor` says so. To have lemonfiber claim it, reset Trackarr's
-data, or remove Trackarr with its data and install it again.
+nothing, and `lemonfiber doctor` says so.
+
+Only a Trackarr holding no account can be claimed. Its accounts are kept in its database,
+whose directory stays on this machine when the plugin is removed: `mounts/trackarr-postgres`
+in your stack's directory, which `lemonfiber doctor` names by its full path. To have
+lemonfiber claim Trackarr:
+
+1. Remove the plugin: `lemonfiber plugin remove trackarr`.
+2. Delete the directory the doctor named. Every account, torrent and setting Trackarr holds
+   goes with it.
+3. Install the plugin again, as you installed it first.
 
 ## Where it reaches
 

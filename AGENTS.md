@@ -27,6 +27,10 @@ on `main` and from the train's tag.
   from the password: Trackarr counts each refused sign-in against the name and pauses it.
   The key it hands on is that administrator's own, read signed in as it; the plugin
   declares no operator key.
+- **`accounts_in` names the database** (`ARCH-R987`). Trackarr's accounts are rows in
+  `trackarr-postgres`, so a Trackarr somebody else holds is freed by removing the plugin,
+  deleting that service's mount tree and installing it again. lemonfiber has no command
+  that resets one service's data, so nothing here tells the operator to reset it.
 - **The derivation is Trackarr's.** The verifier and the proof of work follow Trackarr's
   pages at the pinned release (`app/utils/crypto.ts`, `shared/utils/pow.ts`), proved by
   known answers; the salt's derivation is the adapter's and must never change, or every
