@@ -69,11 +69,8 @@ const PAGE: &str = "/auth/register";
 /// The runtime setting naming Trackarr's release.
 const RELEASE: &str = "appVersion";
 
-/// The Torznab API Trackarr serves, as a Torznab client is pointed at it.
-pub const TORZNAB: &str = "/api/torznab";
-
-/// Where that API answers, beneath it, as a Torznab client asks it.
-const API: &str = "/api";
+/// Where the Torznab API Trackarr serves answers a client's queries.
+const TORZNAB: &str = "/api/torznab/api";
 
 /// How long Trackarr is waited for.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -207,7 +204,7 @@ impl Sourcing for Trackarr {
     async fn torznab(&self) -> Result<TorznabApi, Failure> {
         let api_key = self.administrators_key().await?;
         let answer = self
-            .sent(Method::Get, &format!("{TORZNAB}{API}?t=caps"), None)
+            .sent(Method::Get, &format!("{TORZNAB}?t=caps"), None)
             .await?;
         if answer.status != 200 {
             return Err(self.endpoint.refused(&format!(
