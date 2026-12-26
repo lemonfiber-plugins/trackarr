@@ -38,6 +38,7 @@ user_mode   = "uid"
 replaces    = "trackarr"
 joins       = ["trackarr-postgres", "trackarr-valkey"]
 accounts_in = ["trackarr-postgres"]
+native      = "torznab"
 mount       = [{ from = "uploads", to = "/app/public/uploads" }]
 
 [service.env]

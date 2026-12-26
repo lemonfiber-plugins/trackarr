@@ -1,6 +1,7 @@
 //! Every conformance recording, held to the one judge the core reads recordings with, the
 //! contracts the adapter says it speaks, and what the manifest names: where Trackarr's
-//! accounts are kept, and the image and version this crate publishes.
+//! accounts are kept, the API it is searched over, and the image and version this crate
+//! publishes.
 
 use std::path::PathBuf;
 
@@ -74,6 +75,17 @@ fn trackarrs_accounts_are_declared_kept_in_its_database_which_has_a_mount() {
         .unwrap_or_default();
     assert_eq!(declared, [toml::Value::from("trackarr-postgres")]);
     assert!(named("trackarr-postgres").is_some_and(|database| database.contains_key("mount")));
+}
+
+#[test]
+fn the_service_the_adapter_fronts_declares_the_torznab_api_an_indexer_reaches_it_over() {
+    let fronted = text(&adapter(), "fronts");
+    let native: Vec<String> = services()
+        .iter()
+        .filter(|one| text(one, "id") == fronted)
+        .map(|one| text(one, "native"))
+        .collect();
+    assert_eq!(native, ["torznab"]);
 }
 
 #[test]
