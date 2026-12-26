@@ -6,6 +6,7 @@
 
 pub mod caps;
 pub mod deriving;
+mod keeping;
 pub mod known;
 pub mod owning;
 pub mod signing;
@@ -25,7 +26,9 @@ use lemonfiber_adapter_kit::endpoint::Endpoint;
 use lemonfiber_ports::http::{Http, Method, Request, Response, JSON};
 use lemonfiber_ports::service::{Failure, Identity, Sourcing, TorznabApi};
 use serde::Deserialize;
+use tokio::sync::{Mutex, MutexGuard};
 
+use self::keeping::Kept;
 use self::known::Known;
 use self::telling::Telling;
 
@@ -92,6 +95,7 @@ pub struct Trackarr {
     panic: Arc<dyn Holding>,
     known: Known,
     told: Arc<dyn Telling>,
+    kept: Mutex<Kept>,
 }
 
 impl Trackarr {
@@ -113,7 +117,16 @@ impl Trackarr {
             panic,
             known,
             told,
+            kept: Mutex::new(Kept::default()),
         }
+    }
+
+    /// What is kept of the last sign-in under the password held now, held until it is
+    /// dropped, so questions asked at once share one sign-in.
+    async fn kept(&self) -> MutexGuard<'_, Kept> {
+        let mut kept = self.kept.lock().await;
+        kept.under(self.password.key().ok());
+        kept
     }
 
     /// Whether Trackarr answers that it, its database and its cache are up.

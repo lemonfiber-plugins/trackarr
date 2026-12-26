@@ -22,6 +22,10 @@ pub const SESSION: &str = "nuxt-session";
 pub const PAGE: &str =
     r#"<html><script>window.__NUXT__.config={public:{appVersion:"1.6.2"}}</script></html>"#;
 
+/// How many sign-ins Trackarr takes from one address in five minutes, the ones it refuses
+/// for being too many counted among them (`server/utils/rateLimit.ts`).
+pub const SIGN_INS: usize = 10;
+
 /// One account Trackarr holds.
 #[derive(Debug, Clone)]
 pub struct Account {
@@ -49,6 +53,7 @@ struct Held {
     challenges: Vec<(String, Option<usize>)>,
     sessions: Vec<(String, usize)>,
     failed: Vec<String>,
+    sign_ins: usize,
     paused: bool,
     made: u64,
 }
@@ -169,6 +174,33 @@ impl Standing {
         });
     }
 
+    /// Have every session it opened revoked, as signing out everywhere does.
+    pub fn revoking_sessions(&self) {
+        self.with(|held| held.sessions.clear());
+    }
+
+    /// Have every account it holds be no administrator.
+    pub fn demoting(&self) {
+        self.with(|held| {
+            for account in &mut held.accounts {
+                account.admin = false;
+            }
+        });
+    }
+
+    /// Have it hold no account and no session, as over an emptied database.
+    pub fn emptied(&self) {
+        self.with(|held| {
+            held.accounts.clear();
+            held.sessions.clear();
+        });
+    }
+
+    /// Have the five minutes it counts sign-ins over pass.
+    pub fn forgetting_sign_ins(&self) {
+        self.with(|held| held.sign_ins = 0);
+    }
+
     /// Every account it holds.
     pub fn accounts(&self) -> Vec<Account> {
         self.with(|held| held.accounts.clone())
@@ -228,7 +260,7 @@ impl Standing {
                     ..text(body)
                 }
             }
-            (Method::Get, "/api/auth/status") => self.status(),
+            (Method::Get, "/api/auth/status") => self.status(request),
             (Method::Get, "/api/auth/pow") => self.proof(),
             (Method::Post, "/api/auth/register") => self.registered(&body),
             (Method::Get, "/api/auth/challenge") => self.challenge(query),
@@ -238,11 +270,14 @@ impl Standing {
         }
     }
 
-    fn status(&self) -> Response {
+    fn status(&self, request: &Request) -> Response {
         self.with(|held| {
+            let user = session_of(held, request)
+                .and_then(|at| held.accounts.get(at))
+                .map(|account| json!({"id": "1", "username": account.name, "isAdmin": account.admin}));
             ok(&json!({
                 "needsSetup": held.accounts.is_empty(),
-                "user": null,
+                "user": user,
                 "registrationOpen": false,
                 "inviteEnabled": false,
             }))
@@ -359,6 +394,13 @@ impl Standing {
     }
 
     fn signed_in(&self, request: &Request, body: &Value) -> Response {
+        let sent = self.with(|held| {
+            held.sign_ins += 1;
+            held.sign_ins
+        });
+        if sent > SIGN_INS {
+            return said(429, "Too many requests");
+        }
         let field = |name: &str| body.get(name).and_then(Value::as_str);
         let (Some(name), Some(challenge)) = (field("username"), field("challenge")) else {
             return said(400, "username: Required");
@@ -431,23 +473,8 @@ impl Standing {
     }
 
     fn key(&self, request: &Request) -> Response {
-        let cookies = request
-            .headers
-            .iter()
-            .find(|(name, _)| name == "cookie")
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default();
         self.with(|held| {
-            let Some(at) = held
-                .sessions
-                .iter()
-                .find(|(token, _)| {
-                    cookies
-                        .split("; ")
-                        .any(|cookie| cookie == format!("{SESSION}={token}"))
-                })
-                .map(|(_, at)| *at)
-            else {
+            let Some(at) = session_of(held, request) else {
                 return said(401, "Unauthorized");
             };
             let made = format!("tk_{}", made(held).get(..40).unwrap_or_default());
@@ -471,7 +498,19 @@ impl Http for Standing {
     }
 }
 
-/// A fresh 32 bytes in hexadecimal, as Trackarr makes a challenge.
+/// The account `held` holds the session `request` carries for.
+fn session_of(held: &Held, request: &Request) -> Option<usize> {
+    let (_, cookies) = request.headers.iter().find(|(name, _)| name == "cookie")?;
+    held.sessions
+        .iter()
+        .find(|(token, _)| {
+            cookies
+                .split("; ")
+                .any(|cookie| cookie == format!("{SESSION}={token}"))
+        })
+        .map(|(_, at)| *at)
+}
+
 /// The mark Trackarr sets on a browser that signed in to `name`: an HMAC of the name in
 /// unpadded base64url (`server/utils/knownDevice.ts`), here a digest of it.
 pub fn mark_of(name: &str) -> String {
@@ -481,6 +520,7 @@ pub fn mark_of(name: &str) -> String {
     ))
 }
 
+/// A fresh 32 bytes in hexadecimal, as Trackarr makes a challenge.
 fn made(held: &mut Held) -> String {
     held.made += 1;
     hex(digest(&SHA256, &held.made.to_be_bytes()).as_ref())

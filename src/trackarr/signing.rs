@@ -14,13 +14,18 @@
 //! with a salt derived from the password, so it signs in only where Trackarr hands out that
 //! salt, and sends no sign-in Trackarr would refuse against an account lemonfiber did not
 //! register.
+//!
+//! Trackarr also takes only so many sign-ins from one address, so a session it still honours
+//! is used again ([`super::keeping`]).
 
 use lemonfiber_adapter_kit::endpoint::form_encoded;
 use lemonfiber_ports::http::{Method, Response};
 use lemonfiber_ports::service::Failure;
 use serde::Deserialize;
 
+use super::keeping::Kept;
 use super::known::COOKIE;
+use super::owning::Status;
 use super::{deriving, Trackarr, ADMINISTRATOR};
 
 /// Where Trackarr hands out an account's salt and a challenge to sign in with.
@@ -127,8 +132,25 @@ struct Keyed {
 }
 
 impl Trackarr {
-    /// Sign in as the administrator lemonfiber minted.
-    pub(super) async fn signed_in(&self) -> Result<SignedIn, Failure> {
+    /// The session `kept` where `status`, answered to it, names the account it is signed in
+    /// as; a sign-in otherwise.
+    pub(super) async fn resumed(
+        &self,
+        kept: &mut Kept,
+        status: &Status,
+    ) -> Result<SignedIn, Failure> {
+        match (kept.session(), &status.user) {
+            (Some(cookies), Some(user)) => Ok(SignedIn::Session {
+                cookies: cookies.to_owned(),
+                administrator: user.is_admin,
+            }),
+            _ => self.signed_in(kept).await,
+        }
+    }
+
+    /// Sign in as the administrator lemonfiber minted, keeping the session it opens in
+    /// `kept`, or read again the answer kept there while it stands.
+    pub(super) async fn signed_in(&self, kept: &mut Kept) -> Result<SignedIn, Failure> {
         let password = self
             .password
             .key()
@@ -153,6 +175,10 @@ impl Trackarr {
         if given.salt != made.salt {
             return Ok(SignedIn::Refused);
         }
+        if let Some(answer) = kept.unopened() {
+            return self.unopened(answer);
+        }
+        kept.forget();
         let body = serde_json::json!({
             "username": ADMINISTRATOR,
             "challenge": given.challenge,
@@ -168,8 +194,12 @@ impl Trackarr {
                 presented.as_deref(),
             )
             .await?;
-        if answer.status == 401 {
-            return self.refused_sign_in(&answer);
+        if matches!(answer.status, 401 | 429) {
+            let came_to = self.unopened(&answer);
+            if !spent(&answer) {
+                kept.refused(answer);
+            }
+            return came_to;
         }
         let accepted: Accepted = self
             .endpoint
@@ -181,23 +211,29 @@ impl Trackarr {
                 self.told.tell(&format!("{UNKEPT}: {why}"));
             }
         }
+        kept.opened(cookies.clone());
         Ok(SignedIn::Session {
             cookies,
             administrator: accepted.user.is_admin,
         })
     }
 
-    /// What a sign-in Trackarr answered `401` came to: a second factor asked for once the
-    /// password was proven, a challenge it no longer holds, or the name and password refused.
-    fn refused_sign_in(&self, answer: &Response) -> Result<SignedIn, Failure> {
-        let refusal: Refusal = serde_json::from_str(&answer.body).unwrap_or_default();
-        if refusal.data.and_then(|beside| beside.two_factor).is_some() {
-            return Ok(SignedIn::SecondFactor);
+    /// What a sign-in that opened no session came to: too many sent, a second factor asked
+    /// for once the password was proven, a challenge Trackarr no longer holds, or the name
+    /// and password refused.
+    fn unopened(&self, answer: &Response) -> Result<SignedIn, Failure> {
+        if answer.status == 429 {
+            return Err(self.endpoint.refusal(answer));
         }
-        if refusal.message == CHALLENGE_SPENT {
+        if spent(answer) {
             return Err(self.endpoint.refused(CHALLENGE_SPENT));
         }
-        Ok(SignedIn::Refused)
+        Ok(
+            match refusal(answer).data.and_then(|beside| beside.two_factor) {
+                Some(_) => SignedIn::SecondFactor,
+                None => SignedIn::Refused,
+            },
+        )
     }
 
     /// The cookies `answer` sets, as a `Cookie` header carries them back.
@@ -218,7 +254,15 @@ impl Trackarr {
 
     /// The Torznab key of the administrator lemonfiber registered, read signed in as it.
     pub(super) async fn administrators_key(&self) -> Result<String, Failure> {
-        let cookies = match self.signed_in().await? {
+        let mut kept = self.kept().await;
+        let signed = match kept.session() {
+            Some(cookies) => {
+                let status = self.status(Some(cookies)).await?;
+                self.resumed(&mut kept, &status).await?
+            }
+            None => self.signed_in(&mut kept).await?,
+        };
+        let cookies = match signed {
             SignedIn::Session {
                 cookies,
                 administrator: true,
@@ -242,6 +286,16 @@ impl Trackarr {
                     .refused("Trackarr answered no Torznab key in the shape it makes one")
             })
     }
+}
+
+/// What Trackarr's refusal `answer` says, nothing where it is not written as one.
+fn refusal(answer: &Response) -> Refusal {
+    serde_json::from_str(&answer.body).unwrap_or_default()
+}
+
+/// Whether `answer` refuses a sign-in because Trackarr no longer holds its challenge.
+fn spent(answer: &Response) -> bool {
+    refusal(answer).message == CHALLENGE_SPENT
 }
 
 /// The value `cookies`, as a `Cookie` header carries them, holds for the cookie `name`.

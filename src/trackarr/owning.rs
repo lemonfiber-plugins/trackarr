@@ -10,7 +10,7 @@ use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership, Unheld};
 use serde::Deserialize;
 
-use super::signing::{Accepted, SignedIn};
+use super::signing::{Accepted, Account, SignedIn};
 use super::{deriving, Trackarr, ADMINISTRATOR};
 
 /// Where Trackarr says whether it holds an account at all.
@@ -30,11 +30,14 @@ const WORKED_WITHIN: Duration = Duration::from_secs(240);
 pub const CLAIMED_ITSELF: &str =
     "Trackarr is claimed with the administrator lemonfiber minted for this plugin, which no outside service holds";
 
-/// What Trackarr says of itself to anybody.
+/// What Trackarr says of itself, and of the session it is asked under.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Status {
+pub(super) struct Status {
     needs_setup: bool,
+    /// The account the session is signed in as, while Trackarr honours it.
+    #[serde(default)]
+    pub(super) user: Option<Account>,
 }
 
 /// What registering the administrator lemonfiber minted came to.
@@ -55,14 +58,13 @@ struct Asked {
 }
 
 impl Trackarr {
-    /// Whether Trackarr holds no account at all.
-    async fn unclaimed(&self) -> Result<bool, Failure> {
-        let answer = self.sent(Method::Get, STATUS, None).await?;
-        let status: Status = self.endpoint.decode(
+    /// What Trackarr says of itself, asked carrying `cookies` where there are some.
+    pub(super) async fn status(&self, cookies: Option<&str>) -> Result<Status, Failure> {
+        let answer = self.asked(Method::Get, STATUS, None, cookies).await?;
+        self.endpoint.decode(
             &answer,
             "whether Trackarr holds an account could not be read",
-        )?;
-        Ok(status.needs_setup)
+        )
     }
 
     /// Register the administrator lemonfiber minted.
@@ -130,10 +132,13 @@ impl Trackarr {
 #[async_trait]
 impl Ownership for Trackarr {
     async fn owner(&self) -> Result<Owner, Failure> {
-        if self.unclaimed().await? {
+        let mut kept = self.kept().await;
+        let status = self.status(kept.session()).await?;
+        if status.needs_setup {
+            kept.forget();
             return Ok(Owner::Open);
         }
-        Ok(match self.signed_in().await? {
+        Ok(match self.resumed(&mut kept, &status).await? {
             SignedIn::Session {
                 administrator: true,
                 ..
