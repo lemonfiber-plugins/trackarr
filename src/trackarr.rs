@@ -215,7 +215,10 @@ impl Sourcing for Trackarr {
         let categories =
             caps::categories(&answer.body).map_err(|why| self.endpoint.refused(&why))?;
         if categories.is_empty() {
-            return Err(self.endpoint.refused(NO_CATEGORY));
+            return Err(Failure::Unsupported {
+                service: SERVICE.to_owned(),
+                detail: NO_CATEGORY.to_owned(),
+            });
         }
         Ok(TorznabApi {
             url: self.endpoint.url(TORZNAB),

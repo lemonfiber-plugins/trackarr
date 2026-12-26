@@ -93,7 +93,10 @@ async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_categ
 async fn capabilities_naming_no_category_hand_on_nothing_and_say_why() {
     let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     standing.answering_capabilities(200, SERVING_NONE);
-    assert_eq!(detail(trackarr(standing).torznab().await), NO_CATEGORY);
+    assert!(matches!(
+        trackarr(standing).torznab().await,
+        Err(Failure::Unsupported { detail, .. }) if detail == NO_CATEGORY
+    ));
 }
 
 #[tokio::test]
