@@ -6,6 +6,7 @@ use std::sync::Arc;
 use lemonfiber_ports::service::{Ownership as _, Sourcing as _};
 
 use super::deriving::credentials;
+use super::keeping::Kept;
 use super::signing::UNKEPT;
 use super::testing::standing::{mark_of, Standing};
 use super::testing::{keeping, Directory, Heard, PANIC, PASSWORD, THEIRS};
@@ -79,7 +80,7 @@ async fn no_secret_reaches_a_line_told_or_a_refusal_answered() {
             format!("{:?}", adapter.owner().await),
             format!("{:?}", adapter.claimed_by().await),
             format!("{:?}", adapter.opt_out().await),
-            format!("{:?}", adapter.signed_in().await),
+            format!("{:?}", adapter.signed_in(&mut Kept::default()).await),
             format!("{:?}", adapter.torznab().await.err()),
             format!("{:?}", adapter.administrators_key().await.err()),
         ];

@@ -61,6 +61,12 @@ a browser of yours that has not signed in as `lemonfiber` before can be, while s
 keeps guessing. Where the adapter cannot keep the mark, its log says so and why, and its
 sign-ins go on without it.
 
+Trackarr also takes ten sign-ins from one address in five minutes. The adapter signs in
+once and keeps the session in memory. Before each use it asks Trackarr whether the
+session still stands, and signs in again once it does not or the password has changed. Where Trackarr answers a sign-in without
+opening a session, because it asks for a second factor or has had too many, the adapter
+sends no other for a minute.
+
 ### A Trackarr somebody else registered first
 
 If Trackarr's first account is not the one lemonfiber registered, such as one you made
