@@ -11,7 +11,7 @@ use super::testing::standing::Standing;
 use super::testing::{trackarr, AT, PASSWORD, SERVING_NONE, TURNED_OFF};
 use super::{
     keyed, release_in, Trackarr, ADMINISTRATOR, NO_CATEGORY, PAGE, PANIC as PANIC_FIELD,
-    PASSWORD as PASSWORD_FIELD, TORZNAB,
+    PASSWORD as PASSWORD_FIELD,
 };
 
 const CAPS: &str = "/api/torznab/api";
@@ -80,7 +80,7 @@ async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_categ
         .is_some_and(|api| key.as_deref() == Some(api.api_key.as_str())));
     assert_eq!(
         handed.map(|api| (api.url, api.categories)),
-        Some((format!("{AT}{TORZNAB}"), vec![2000, 5000]))
+        Some((format!("{AT}{CAPS}"), vec![2000, 5000]))
     );
     assert_eq!(standing.paths(), [CHALLENGE, LOGIN, API_KEY, CAPS]);
     assert!(standing
@@ -93,7 +93,10 @@ async fn its_torznab_api_is_handed_on_with_the_administrators_key_and_each_categ
 async fn capabilities_naming_no_category_hand_on_nothing_and_say_why() {
     let standing = Standing::held_by(ADMINISTRATOR, PASSWORD.as_str(), true);
     standing.answering_capabilities(200, SERVING_NONE);
-    assert_eq!(detail(trackarr(standing).torznab().await), NO_CATEGORY);
+    assert!(matches!(
+        trackarr(standing).torznab().await,
+        Err(Failure::Unsupported { detail, .. }) if detail == NO_CATEGORY
+    ));
 }
 
 #[tokio::test]

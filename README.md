@@ -4,8 +4,8 @@
 plugin adds [Trackarr](https://github.com/florianjs/trackarr) to your stack: a website
 where your household uploads and finds torrents, and the tracker their torrent clients
 announce to. lemonfiber hands the Torznab API Trackarr serves on to your indexer search,
-so what is uploaded there is searched with everything else. The bundle neither ships nor
-offers it: you install it from this repository.
+so what is uploaded there is searched with everything else. The bundle ships it in every
+form that searches.
 
 Without it, what your household shares stays on whichever public tracker it was found on.
 
