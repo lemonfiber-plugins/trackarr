@@ -2,7 +2,7 @@
 ARG VERSION=v1.6.2
 ARG COMMIT=7e388e63f623c866a83eeb7f1555c71bdbdfcc9d
 
-FROM docker.io/library/rust:1.100-alpine@sha256:b8769b1979dc43609b76fbdedeef1cf9eab05958d18dea18cf8a73e6f50a4ba8 AS builder
+FROM docker.io/library/rust:1.100-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS builder
 ARG COMMIT
 RUN apk add --no-cache musl-dev
 ADD --keep-git-dir=false https://github.com/florianjs/trackarr.git#${COMMIT} /src
