@@ -69,8 +69,8 @@ hosts    = [{ host = "api.pixhost.to", read_from = ["server/utils/pixhost.ts:8"]
 id          = "trackarr-tracker"
 name        = "Trackarr tracker"
 image       = "ghcr.io/lemonfiber-plugins/trackarr/trackarr-tracker"
-digest      = "sha256:e22aa6184cb0f2adec5e43f2687ac4953e38608b693f47ada47012cac0643a38"
-tag         = "v1.6.2-e04e72ee7194"
+digest      = "sha256:28cdabf247050bc9132a14a4375402f6defb0f129e38723dfe7c839d111e23fb"
+tag         = "v1.6.2-958b6a80a967"
 port        = 6969
 listens     = 8080
 bind        = "lan"
