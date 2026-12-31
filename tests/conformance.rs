@@ -103,3 +103,17 @@ fn the_manifest_names_the_image_and_version_this_crate_publishes() {
         .unwrap_or_default();
     assert_eq!(version, env!("CARGO_PKG_VERSION"));
 }
+
+#[test]
+fn the_folder_the_trackers_image_declares_and_it_does_not_use_is_scratch_in_memory() {
+    let tracker = services()
+        .into_iter()
+        .find(|service| text(service, "id") == "trackarr-tracker")
+        .unwrap_or_default();
+    assert_eq!(tracker.get("tmpfs").cloned(), Some(vec!["/data"].into()));
+    assert!(tracker
+        .get("env")
+        .and_then(|env| env.get("TRACKER_SNAPSHOT_PATH"))
+        .and_then(toml::Value::as_str)
+        .is_some_and(|kept| kept.starts_with("/config/")));
+}

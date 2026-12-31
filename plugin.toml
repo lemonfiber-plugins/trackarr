@@ -83,6 +83,7 @@ user_mode   = "uid"
 network     = { internal = true }
 joins       = ["trackarr-postgres", "trackarr-valkey"]
 with        = "trackarr"
+tmpfs       = ["/data"]
 
 [service.env]
 NODE_ENV               = "production"
